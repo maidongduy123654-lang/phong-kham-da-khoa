@@ -1,34 +1,156 @@
-19/9/2026
-- Tasks completed:
-  +None
+📅 19/9/2026 (Tuần 1)
+Tasks completed:
 
-- Work in progress:
-  + Xây dựng chức năng quản lý lịch hẹn
-  + Thiết kế database cho bệnh nhân, bác sĩ và lịch hẹn
-  + Chuẩn bị chức năng theo dõi trạng thái lượt khám
+Khởi tạo dự án Backend với NestJS (TypeScript). Cấu hình môi trường, xử lý các vấn đề về module (CommonJS/ESM).
 
-- Roadblocks:
-  + None
+Thiết kế lược đồ cơ sở dữ liệu ban đầu cho Bệnh nhân, Bác sĩ và Lịch hẹn.
 
-- Plans for the next day:
-  + Tiếp tục hoàn thiện chức năng lịch hẹn
-  + Kết nối Python/Flask với MySQL
-  + Bắt đầu triển khai trạng thái lượt khám
+Work in progress: Xây dựng API quản lý lịch hẹn.
+
+Roadblocks: Cấu hình TypeORM kết nối MySQL gặp lỗi (đã fix).
+
+Plans for next week: Kết nối thành công NestJS với MySQL, viết API đặt lịch cơ bản.
 
 
-26/9/2026
-- Tasks completed:
-  + Hoàn thiện Sơ đồ quy trình vận hành phòng khám (4 vai trò: Bệnh nhân, Lễ tân, Bác sĩ, Admin).
-  + Cập nhật và đồng bộ nội dung mô tả nghiệp vụ chi tiết vào file README.md.
+📅 26/9/2026 (Tuần 2)
+Tasks completed:
 
-- Work in progress:
-  + Thiết kế cơ sở dữ liệu MySQL cho các bảng: Bệnh nhân, Bác sĩ và Lịch hẹn.
-  + Xây dựng logic chức năng tiếp đón (Check-in) và cấp số thứ tự vào Hàng đợi của Lễ tân.
+Hoàn thiện Sơ đồ quy trình vận hành phòng khám (4 vai trò).
 
-- Roadblocks:
-  + Không có (None).
+Thiết kế chi tiết 15 bảng trong MySQL (Users, Patients, Doctors, Appointments, Visits...).
 
-- Plans for the next day:
-  + Tiến hành kết nối backend Python/Flask với cơ sở dữ liệu MySQL.
-  + Triển khai logic phân luồng quyết định của Bác sĩ: "Có chỉ định Xét nghiệm / CĐHA" và "Không chỉ định".
-  + Phát triển API theo dõi trạng thái lượt khám của Bệnh nhân theo thời gian thực.
+Xử lý thành công các ràng buộc khóa ngoại (Foreign Key).
+
+Work in progress: Viết logic Check-in và cấp số thứ tự (Queue).
+
+Roadblocks: Lỗi xung đột phiên bản TypeORM và NestJS (đã hạ cấp về bản ổn định).
+
+Plans for next week: Xây dựng module Auth (JWT), phân quyền 4 role.
+
+
+📅 3/10/2026 (Tuần 3)
+Tasks completed:
+
+Hoàn thành module Auth: Đăng nhập, tạo JWT, mã hóa mật khẩu bằng bcrypt.
+
+Cấu hình Swagger UI để test API trực quan.
+
+Work in progress: Viết API cho module Bệnh nhân (Đặt lịch, lấy danh sách chuyên khoa).
+
+Roadblocks: Gặp lỗi 401 Unauthorized khi test login do hash mật khẩu trong DB chưa chuẩn.
+
+Plans for next week: Hoàn thiện module Bệnh nhân và Lễ tân, xử lý logic map ID giữa User và Patient.
+
+
+📅 10/10/2026 (Tuần 4)
+Tasks completed:
+
+Hoàn thiện module Bệnh nhân: Đặt lịch thành công, sinh mã QR Code.
+
+Hoàn thiện module Lễ tân: Quét mã QR Check-in, tự động cấp số thứ tự vào hàng đợi.
+
+Work in progress: Xây dựng module Bác sĩ (Khám lâm sàng, kê đơn thuốc).
+
+Roadblocks: Lỗi khóa ngoại (Foreign Key) khi tạo lịch hẹn do fix cứng ID (đã sửa lại logic tự động map ID từ token).
+
+Plans for next week: Hoàn thiện module Bác sĩ và module Admin.
+
+
+📅 17/10/2026 (Tuần 5)
+Tasks completed:
+
+Hoàn thiện module Bác sĩ: Ghi nhận triệu chứng, chỉ định Cận lâm sàng, kê đơn thuốc.
+
+Hoàn thiện module Admin: Tạo tài khoản nhân viên, quản lý danh mục.
+
+Work in progress: Rà soát, test lại toàn bộ các API trên Swagger.
+
+Roadblocks: Không có. Các API đã trả về dữ liệu chính xác.
+
+Plans for next week: Nghiên cứu cách đóng gói Backend bằng Docker.
+
+
+📅 24/10/2026 (Tuần 6)
+Tasks completed:
+
+Viết file Dockerfile cho Backend (NestJS) và docker-compose.yml.
+
+Đóng gói thành công Database (MySQL) và Backend vào Docker.
+
+Work in progress: Push code lên GitHub, chuẩn bị môi trường Cloud.
+
+Roadblocks: Lỗi xung đột cấu hình package.json ("type": "module") khi chạy Docker (đã xử lý).
+
+Plans for next week: Đưa dự án lên GitHub Codespaces để chạy thử nghiệm.
+
+
+📅 31/10/2026 (Tuần 7)
+Tasks completed:
+
+Khởi tạo thành công Codespaces, cấu hình file devcontainer.json.
+
+Chạy thành công docker compose up trên môi trường Cloud Codespaces.
+
+Work in progress: Fix lỗi hash mật khẩu bị mất dấu $ khi chạy lệnh SQL trong Terminal Codespaces.
+
+Roadblocks: Database trên Cloud bị trống hoặc sai hash do lỗi Terminal (đã fix bằng Parameterized Query).
+
+Plans for next week: Ổn định Backend trên Cloud, bắt đầu tìm hiểu React.
+
+
+📅 7/11/2026 (Tuần 8)
+Tasks completed:
+
+Hoàn thiện toàn bộ Backend chạy ổn định trên Cloud (Codespaces).
+
+Test thành công toàn bộ luồng: Login -> Đặt lịch -> Lấy mã QR.
+
+Work in progress: Nghiên cứu thiết kế giao diện Frontend (React + Tailwind CSS).
+
+Roadblocks: Chưa có kinh nghiệm làm Frontend kết nối với API.
+
+Plans for next week: Khởi tạo dự án React, thiết kế các trang Login và Đặt lịch.
+
+
+📅 14/11/2026 (Tuần 9)
+Tasks completed:
+
+Khởi tạo dự án Frontend bằng React (Vite) + TypeScript.
+
+Cài đặt và cấu hình Tailwind CSS, React Router, Axios.
+
+Thiết kế xong giao diện trang Đăng nhập (Login).
+
+Work in progress: Xây dựng trang Đặt lịch (chọn chuyên khoa, bác sĩ, khung giờ).
+
+Roadblocks: Lỗi CORS khi gọi API từ Frontend sang Backend (đã bật CORS ở Backend).
+
+Plans for next week: Hoàn thiện trang đặt lịch, hiển thị mã QR và lịch sử khám.
+
+
+📅 21/11/2026 (Tuần 10)
+Tasks completed:
+
+Hoàn thiện giao diện Bệnh nhân: Đặt lịch thành công, hiển thị QR Code.
+
+Tích hợp thành công API Đăng nhập, lưu JWT vào LocalStorage.
+
+Work in progress: Xây dựng giao diện cho Lễ tân (Quét mã QR) và Bác sĩ (Danh sách hàng đợi).
+
+Roadblocks: Gặp khó khăn trong việc hiển thị dữ liệu từ API trả về (đã fix bằng React Query).
+
+Plans for next week: Hoàn thiện toàn bộ Frontend cho 4 role, đóng gói Frontend vào Docker.
+
+
+📅 28/11/2026 (Tuần 11)
+Tasks completed:
+
+Hoàn thiện giao diện cơ bản cho cả 4 vai trò (Bệnh nhân, Lễ tân, Bác sĩ, Admin).
+
+Kết nối Frontend với Backend chạy trên Codespaces.
+
+Work in progress: Viết Dockerfile cho Frontend (React + Nginx) và cập nhật docker-compose.yml.
+
+Roadblocks: Đang xử lý lỗi build Nginx cho React trên môi trường Docker.
+
+Plans for next day: Đóng gói toàn bộ hệ thống (Frontend + Backend + Database) vào Docker, chạy thử trên Codespaces và sẵn sàng báo cáo tiến độ.
