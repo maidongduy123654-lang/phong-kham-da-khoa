@@ -24,10 +24,23 @@ export class PatientService {
   }
 
   async getSlots(doctorId: string, date: string) {
-    return this.scheduleRepo.find({
-      where: { doctorId, date: new Date(date), isBooked: false },
+    console.log('👉 Đang tìm lịch cho Bác sĩ:', doctorId);
+    console.log('👉 Ngày Frontend gửi lên:', date);
+
+    // Ép kiểu ngày về chuỗi YYYY-MM-DD để so sánh
+    const searchDate = new Date(date).toISOString().split('T')[0];
+
+    const slots = await this.scheduleRepo.find({
+      where: { 
+        doctorId: doctorId, 
+        date: searchDate as any, 
+        isBooked: false 
+      },
       order: { startTime: 'ASC' },
     });
+
+    console.log('👉 Kết quả tìm được:', slots.length, 'slot');
+    return slots;
   }
 
   async createAppointment(patientId: string, dto: CreateAppointmentDto) {

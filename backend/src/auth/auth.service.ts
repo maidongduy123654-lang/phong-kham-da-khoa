@@ -25,10 +25,14 @@ export class AuthService {
       username: user.username,
       role: user.role,
     });
-
+    let displayName = user.username;
+    if (user.role === 'DOCTOR') {
+      const doctor = await this.userRepo.manager.getRepository('Doctor').findOne({ where: { userId: user.id } }) as any;
+      if (doctor) displayName = doctor.fullName;
+    } 
     return {
       access_token: token,
-      user: { id: user.id, username: user.username, role: user.role },
+      user: { id: user.id, username: user.username, role: user.role,displayName: displayName },
     };
   }
 }

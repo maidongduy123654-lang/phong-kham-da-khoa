@@ -102,4 +102,29 @@ export class DoctorService {
 
     return { message: 'Đã hoàn thành ca khám', visit };
   }
+  async createSchedule(userId: string, dto: any) {
+    // 1. Tìm hồ sơ bác sĩ dựa vào userId đang đăng nhập
+    const doctorRepo = this.visitRepo.manager.getRepository('Doctor');
+    const doctor = await doctorRepo.findOne({ 
+      where: { userId: userId } 
+    }) as any;
+
+    if (!doctor) {
+      throw new Error('Không tìm thấy hồ sơ bác sĩ cho tài khoản này!');
+    }
+
+    // 2. Tạo lịch với đúng doctorId
+    const scheduleRepo = this.visitRepo.manager.getRepository('Schedule');
+    const schedule = scheduleRepo.create({
+      id: require('crypto').randomUUID().replace(/-/g, '').slice(0, 26),
+      doctorId: doctor.id, // <-- Dùng ID của bảng doctors, không phải userId
+      date: dto.date,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      isBooked: false,
+    } as any);
+    
+    await scheduleRepo.save(schedule);
+    return { message: 'Tạo lịch thành công', schedule };
+  }
 }

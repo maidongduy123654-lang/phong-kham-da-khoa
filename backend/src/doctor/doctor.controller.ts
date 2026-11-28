@@ -23,6 +23,11 @@ export class DoctorController {
     const doctorId = req.user.id; 
     return this.doctorService.getQueue(doctorId);
   }
+  @Post('schedules')
+  createSchedule(@Body() body: any, @Req() req: any) {
+    // Tạm thời lấy doctorId từ user id (vì bạn đang login bằng doctor1)
+    return this.doctorService.createSchedule(req.user.id, body);
+  }
 
   @Post('queue/:id/call')
   callPatient(@Param('id') ticketId: string) {
