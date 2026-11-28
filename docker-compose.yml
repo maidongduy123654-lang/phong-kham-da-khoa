@@ -38,5 +38,14 @@
     ports:
       - "8000:8000"
 
+  frontend:
+    build: ./frontend
+    container_name: clinic-frontend
+    restart: always
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
 volumes:
   mysql_data:
