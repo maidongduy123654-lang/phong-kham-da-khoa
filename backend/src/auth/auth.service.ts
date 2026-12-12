@@ -25,14 +25,31 @@ export class AuthService {
       username: user.username,
       role: user.role,
     });
+    
     let displayName = user.username;
     if (user.role === 'DOCTOR') {
       const doctor = await this.userRepo.manager.getRepository('Doctor').findOne({ where: { userId: user.id } }) as any;
       if (doctor) displayName = doctor.fullName;
     } 
+    // THÊM ĐOẠN NÀY CHO BỆNH NHÂN
+    else if (user.role === 'PATIENT') {
+      const patient = await this.userRepo.manager.getRepository('Patient').findOne({ where: { userId: user.id } }) as any;
+      if (patient) displayName = patient.fullName;
+    }
+    else if (user.role === 'RECEPTIONIST') {
+      displayName = 'Lễ tân';
+    } else if (user.role === 'ADMIN') {
+      displayName = 'Quản trị viên';
+    }
+
     return {
       access_token: token,
-      user: { id: user.id, username: user.username, role: user.role,displayName: displayName },
+      user: { 
+        id: user.id, 
+        username: user.username, 
+        role: user.role,
+        displayName: displayName 
+      },
     };
   }
 }

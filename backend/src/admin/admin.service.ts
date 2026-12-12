@@ -1,10 +1,9 @@
 import { Injectable, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { User, Doctor, Patient, Specialty } from '../entities';
+import { User, Doctor, Specialty, Schedule } from '../entities'; // Thêm Schedule
 import { Role } from '../common/enums/role.enum';
 
 @Injectable()
@@ -12,6 +11,7 @@ export class AdminService {
   constructor(
     @InjectRepository(User) private userRepo: Repository<User>,
     @InjectRepository(Specialty) private specialtyRepo: Repository<Specialty>,
+    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>, // Inject Schedule
     private dataSource: DataSource,
   ) {}
 
@@ -51,5 +51,13 @@ export class AdminService {
 
   async getSpecialties() {
     return this.specialtyRepo.find();
+  }
+
+  // Hàm lấy tất cả lịch khám (Đã sửa lại)
+  async getAllSchedules() {
+    return this.scheduleRepo.find({
+      relations: { doctor: true }, 
+      order: { date: 'DESC', startTime: 'ASC' },
+    });
   }
 }

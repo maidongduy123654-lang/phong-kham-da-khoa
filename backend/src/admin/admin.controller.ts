@@ -24,4 +24,8 @@ export class AdminController {
   getSpecialties() {
     return this.adminService.getSpecialties();
   }
+  @Get('schedules')
+  getAllSchedules() {
+    return this.adminService.getAllSchedules();
+  }
 }

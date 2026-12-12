@@ -31,8 +31,11 @@ function App() {
         
         {/* Cổng đăng nhập */}
         <Route path="/login-patient" element={token && role === 'PATIENT' ? <Navigate to="/patient" /> : <Login title="Đăng nhập Bệnh nhân" expectedRole="PATIENT" />} />
-        <Route path="/login-staff" element={token && role !== 'PATIENT' ? <Navigate to="/staff" /> : <Login title="Đăng nhập Nhân viên" expectedRole="STAFF" />} />
-
+        <Route path="/login-staff" element={
+  token && (role === 'ADMIN' || role === 'DOCTOR' || role === 'RECEPTIONIST')
+    ? <Navigate to={role === 'ADMIN' ? '/admin' : role === 'DOCTOR' ? '/doctor' : '/staff'} /> 
+    : <Login title="Đăng nhập Nhân viên" expectedRole="STAFF" />
+} />
         {/* Các trang Dashboard sau khi đăng nhập thành công */}
         <Route path="/patient" element={token && role === 'PATIENT' ? <PatientDashboard /> : <Navigate to="/login-patient" />} />
         <Route path="/doctor" element={token && role === 'DOCTOR' ? <DoctorDashboard /> : <Navigate to="/login-staff" />} />
