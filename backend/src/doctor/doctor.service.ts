@@ -141,11 +141,18 @@ export class DoctorService {
   async completeVisit(visitId: string) {
     const visit = await this.visitRepo.findOne({ where: { id: visitId } });
     if (!visit) throw new NotFoundException('Không tìm thấy ca khám');
-
+  
     visit.status = VisitStatus.COMPLETED;
     visit.completedAt = new Date();
     await this.visitRepo.save(visit);
-
+  
+    // Cập nhật QueueTicket thành DONE để không hiện trong hàng chờ
+    const tickets = await this.queueRepo.find({ where: { visitId } });
+    for (const ticket of tickets) {
+      ticket.status = QueueStatus.DONE;
+      await this.queueRepo.save(ticket);
+    }
+  
     return { message: 'Đã hoàn thành ca khám', visit };
   }
 

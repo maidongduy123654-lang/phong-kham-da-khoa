@@ -25,6 +25,8 @@ export default function DoctorDashboard() {
   useEffect(() => {
     fetchQueue();
     api.get('/doctor/drugs').then(res => setDrugs(res.data)).catch(() => {});
+    const interval = setInterval(fetchQueue, 5000); // tự refresh mỗi 5 giây
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogout = () => {

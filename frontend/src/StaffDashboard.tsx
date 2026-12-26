@@ -21,6 +21,8 @@ export default function StaffDashboard() {
 
   useEffect(() => {
     fetchQueue();
+    const interval = setInterval(fetchQueue, 5000); // tự refresh mỗi 5 giây
+    return () => clearInterval(interval);
   }, []);
 
   const handleCheckin = async (e: React.FormEvent) => {
