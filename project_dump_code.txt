@@ -1,0 +1,2685 @@
+﻿=== FILE: backend\src\app.controller.spec.ts ===
+import { Test, TestingModule } from '@nestjs/testing';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+
+describe('AppController', () => {
+  let appController: AppController;
+
+  beforeEach(async () => {
+    const app: TestingModule = await Test.createTestingModule({
+      controllers: [AppController],
+      providers: [AppService],
+    }).compile();
+
+    appController = app.get<AppController>(AppController);
+  });
+
+  describe('root', () => {
+    it('should return "Hello World!"', () => {
+      expect(appController.getHello()).toBe('Hello World!');
+    });
+  });
+});
+=== FILE: backend\src\app.controller.ts ===
+import { Controller, Get } from '@nestjs/common';
+import { AppService } from './app.service';
+
+@Controller()
+export class AppController {
+  constructor(private readonly appService: AppService) {}
+
+  @Get()
+  getHello(): string {
+    return this.appService.getHello();
+  }
+}
+=== FILE: backend\src\app.module.ts ===
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module';
+import {
+  User, Patient, Doctor, Specialty, Schedule, Appointment,
+  Visit, QueueTicket, ClinicalNote, Drug, Prescription,
+  PrescriptionItem, LabOrder, Invoice, AuditLog,
+} from './entities';
+import { PatientModule } from './patient/patient.module';
+import { ReceptionModule } from './reception/reception.module';
+import { AdminModule } from './admin/admin.module';
+import { DoctorModule } from './doctor/doctor.module';
+
+
+
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'mysql',
+        host: config.get('DB_HOST', 'localhost'),
+        port: config.get<number>('DB_PORT', 3306),
+        username: config.get('DB_USER'),
+        password: config.get('DB_PASSWORD'),
+        database: config.get('DB_NAME'),
+        entities: [
+          User, Patient, Doctor, Specialty, Schedule, Appointment,
+          Visit, QueueTicket, ClinicalNote, Drug, Prescription,
+          PrescriptionItem, LabOrder, Invoice, AuditLog,
+        ],
+        synchronize: false,
+        logging: ['error'],
+      }),
+    }),
+    AuthModule,
+    PatientModule,
+    ReceptionModule,
+    AdminModule,
+    DoctorModule
+  ],
+})
+export class AppModule {}
+=== FILE: backend\src\app.service.ts ===
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class AppService {
+  getHello(): string {
+    return 'Hello World!';
+  }
+}
+=== FILE: backend\src\main.ts ===
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.setGlobalPrefix('api/v1');
+  app.enableCors();
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+
+  const config = new DocumentBuilder()
+    .setTitle('Clinic Management API')
+    .setDescription('API quáº£n lÃ½ phÃ²ng khÃ¡m')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('docs', app, document);
+
+  const port = process.env.APP_PORT || 8000;
+  await app.listen(port);
+  console.log(`ðŸš€ API: http://localhost:${port}/api/v1`);
+  console.log(`ðŸ“š Swagger: http://localhost:${port}/docs`);
+}
+bootstrap();
+=== FILE: backend\src\admin\admin.controller.ts ===
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AdminService } from './admin.service';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import { CreateUserDto } from './dto/create-user.dto';
+
+@ApiTags('Admin')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN)
+@Controller('admin')
+export class AdminController {
+  constructor(private adminService: AdminService) {}
+
+  @Post('users')
+  createUser(@Body() dto: CreateUserDto) {
+    return this.adminService.createUser(dto);
+  }
+
+  @Get('specialties')
+  getSpecialties() {
+    return this.adminService.getSpecialties();
+  }
+
+  @Get('schedules')
+  getAllSchedules() {
+    return this.adminService.getAllSchedules();
+  }
+
+  @Get('dashboard/metrics')
+  getMetrics() {
+    return this.adminService.getDashboardMetrics();
+  }
+
+  @Get('drugs')
+  getDrugs() {
+    return this.adminService.getDrugs();
+  }
+
+  @Post('drugs')
+  createDrug(@Body() dto: any) {
+    return this.adminService.createDrug(dto);
+  }
+
+  @Patch('drugs/:id')
+  updateDrug(@Param('id') id: string, @Body() dto: any) {
+    return this.adminService.updateDrug(id, dto);
+  }
+
+  @Delete('drugs/:id')
+  deleteDrug(@Param('id') id: string) {
+    return this.adminService.deleteDrug(id);
+  }
+}
+=== FILE: backend\src\admin\admin.module.ts ===
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminController } from './admin.controller';
+import { AdminService } from './admin.service';
+import { User, Doctor, Specialty,Schedule } from '../entities';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([User, Doctor, Specialty, Schedule])],
+  controllers: [AdminController],
+  providers: [AdminService],
+})
+export class AdminModule {}
+=== FILE: backend\src\admin\admin.service.ts ===
+import { Injectable, ConflictException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource, MoreThanOrEqual } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
+import { User, Doctor, Specialty, Schedule } from '../entities';
+import { Role } from '../common/enums/role.enum';
+
+@Injectable()
+export class AdminService {
+  constructor(
+    @InjectRepository(User) private userRepo: Repository<User>,
+    @InjectRepository(Specialty) private specialtyRepo: Repository<Specialty>,
+    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>,
+    private dataSource: DataSource,
+  ) {}
+
+  async createUser(dto: any) {
+    const exists = await this.userRepo.findOne({ where: { username: dto.username } });
+    if (exists) throw new ConflictException('Username Ä‘Ã£ tá»“n táº¡i');
+
+    const hash = await bcrypt.hash(dto.password, 10);
+    const userId = randomUUID().replace(/-/g, '').slice(0, 26);
+
+    return this.dataSource.transaction(async (manager) => {
+      const user = manager.create(User, {
+        id: userId,
+        username: dto.username,
+        passwordHash: hash,
+        role: dto.role,
+        isActive: true,
+      } as any);
+      await manager.save(user);
+
+      if (dto.role === Role.DOCTOR) {
+        let specialtyId = dto.specialtyId;
+        if (!specialtyId) {
+          const spec = await this.specialtyRepo.findOne({ where: {} });
+          specialtyId = spec?.id;
+        }
+        const doctor = manager.create(Doctor, {
+          id: randomUUID().replace(/-/g, '').slice(0, 26),
+          userId,
+          fullName: dto.fullName,
+          specialtyId,
+        } as any);
+        await manager.save(doctor);
+      }
+
+      return { message: 'Táº¡o tÃ i khoáº£n thÃ nh cÃ´ng', userId };
+    });
+  }
+
+  async getSpecialties() {
+    return this.specialtyRepo.find();
+  }
+
+  async getAllSchedules() {
+    return this.scheduleRepo.find({
+      relations: { doctor: true } as any,
+      order: { date: 'DESC', startTime: 'ASC' },
+    });
+  }
+
+  async getDashboardMetrics() {
+    const visitRepo = this.dataSource.getRepository('Visit');
+    const queueRepo = this.dataSource.getRepository('QueueTicket');
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const totalVisits = await visitRepo.count({
+      where: { createdAt: MoreThanOrEqual(today) } as any,
+    });
+    const waiting = await queueRepo.count({ where: { status: 'WAITING' } as any });
+    const completed = await visitRepo.count({ where: { status: 'COMPLETED' } as any });
+
+    return {
+      date: today.toISOString().split('T')[0],
+      totalVisits,
+      waiting,
+      completed,
+    };
+  }
+
+  async getDrugs() {
+    return this.dataSource.getRepository('Drug').find({ order: { name: 'ASC' } });
+  }
+
+  async createDrug(dto: any) {
+    const repo = this.dataSource.getRepository('Drug');
+    const drug = repo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      name: dto.name,
+      unit: dto.unit,
+      price: dto.price,
+      stock: dto.stock || 0,
+      contraindications: dto.contraindications || [],
+      isActive: true,
+    } as any);
+    return repo.save(drug);
+  }
+
+  async updateDrug(id: string, dto: any) {
+    const repo = this.dataSource.getRepository('Drug');
+    await repo.update(id, dto as any);
+    return repo.findOne({ where: { id } });
+  }
+
+  async deleteDrug(id: string) {
+    const repo = this.dataSource.getRepository('Drug');
+    await repo.update(id, { isActive: false } as any);
+    return { message: 'ÄÃ£ xÃ³a thuá»‘c' };
+  }
+}
+=== FILE: backend\src\admin\dto\create-user.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsNotEmpty, IsString, MinLength, IsOptional } from 'class-validator';
+import { Role } from '../../common/enums/role.enum';
+
+export class CreateUserDto {
+  @ApiProperty({ example: 'doctor3' })
+  @IsString()
+  @IsNotEmpty()
+  username: string;
+
+  @ApiProperty({ example: 'password123' })
+  @IsString()
+  @MinLength(6)
+  password: string;
+
+  @ApiProperty({ example: 'DOCTOR', enum: Role })
+  @IsEnum(Role)
+  role: Role;
+
+  @ApiProperty({ example: 'BS. Tráº§n VÄƒn E' })
+  @IsString()
+  @IsNotEmpty()
+  fullName: string;
+
+  @ApiProperty({ example: '01SPEC...', required: false })
+  @IsString()
+  @IsOptional()
+  specialtyId?: string;
+}
+=== FILE: backend\src\auth\auth.controller.ts ===
+import { Body, Controller, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+
+@ApiTags('Auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private authService: AuthService) {}
+
+  @Post('login')
+  login(@Body() dto: LoginDto) {
+    return this.authService.login(dto);
+  }
+}
+=== FILE: backend\src\auth\auth.module.ts ===
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { User,Patient  } from '../entities';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([User,Patient]),
+    PassportModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.get<string>('JWT_SECRET')!,
+        signOptions: { expiresIn: config.get('JWT_EXPIRES_IN', '7d') },
+      }),
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy],
+  exports: [AuthService],
+})
+export class AuthModule {}
+=== FILE: backend\src\auth\auth.service.ts ===
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+import { User } from '../entities';
+import { LoginDto } from './dto/login.dto';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @InjectRepository(User) private userRepo: Repository<User>,
+    private jwtService: JwtService,
+  ) {}
+
+  async login(dto: LoginDto) {
+    const user = await this.userRepo.findOne({ where: { username: dto.username } });
+    if (!user) throw new UnauthorizedException('Sai username hoặc password');
+
+    const ok = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Sai username hoặc password');
+
+    const token = this.jwtService.sign({
+      sub: user.id,
+      username: user.username,
+      role: user.role,
+    });
+    
+    let displayName = user.username;
+    if (user.role === 'DOCTOR') {
+      const doctor = await this.userRepo.manager.getRepository('Doctor').findOne({ where: { userId: user.id } }) as any;
+      if (doctor) displayName = doctor.fullName;
+    } 
+    // THÊM ĐOẠN NÀY CHO BỆNH NHÂN
+    else if (user.role === 'PATIENT') {
+      const patient = await this.userRepo.manager.getRepository('Patient').findOne({ where: { userId: user.id } }) as any;
+      if (patient) displayName = patient.fullName;
+    }
+    else if (user.role === 'RECEPTIONIST') {
+      displayName = 'Lễ tân';
+    } else if (user.role === 'ADMIN') {
+      displayName = 'Quản trị viên';
+    }
+
+    return {
+      access_token: token,
+      user: { 
+        id: user.id, 
+        username: user.username, 
+        role: user.role,
+        displayName: displayName 
+      },
+    };
+  }
+}
+=== FILE: backend\src\auth\dto\login.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString } from 'class-validator';
+
+export class LoginDto {
+  @ApiProperty({ example: 'admin' })
+  @IsString()
+  @IsNotEmpty()
+  username: string;
+
+  @ApiProperty({ example: 'password123' })
+  @IsString()
+  @IsNotEmpty()
+  password: string;
+}
+=== FILE: backend\src\auth\strategies\jwt.strategy.ts ===
+// src/auth/strategies/jwt.strategy.ts
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User, Patient } from '../../entities'; // ThÃªm Patient
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(
+    config: ConfigService,
+    @InjectRepository(User) private userRepo: Repository<User>,
+    @InjectRepository(Patient) private patientRepo: Repository<Patient>, // Inject thÃªm
+  ) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      secretOrKey: config.get<string>('JWT_SECRET')!,
+      ignoreExpiration: false,
+    });
+  }
+
+  async validate(payload: any) {
+    const user = await this.userRepo.findOne({ where: { id: payload.sub } });
+    if (!user || !user.isActive) throw new UnauthorizedException('Token khÃ´ng há»£p lá»‡');
+    
+    // TÃ¬m xem user nÃ y cÃ³ há»“ sÆ¡ bá»‡nh nhÃ¢n khÃ´ng
+    const patient = await this.patientRepo.findOne({ where: { userId: user.id } });
+
+    return { 
+      id: user.id, 
+      username: user.username, 
+      role: user.role,
+      patientId: patient ? patient.id : null // Tráº£ vá» patientId náº¿u cÃ³
+    };
+  }
+}
+=== FILE: backend\src\common\decorators\current-user.decorator.ts ===
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+
+export const CurrentUser = createParamDecorator(
+  (data: string, ctx: ExecutionContext) => {
+    const request = ctx.switchToHttp().getRequest();
+    return data ? request.user?.[data] : request.user;
+  },
+);
+=== FILE: backend\src\common\decorators\roles.decorator.ts ===
+import { SetMetadata } from '@nestjs/common';
+import { Role } from '../enums/role.enum';
+
+export const ROLES_KEY = 'roles';
+export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
+=== FILE: backend\src\common\enums\role.enum.ts ===
+export enum Role {
+    PATIENT = 'PATIENT',
+    RECEPTIONIST = 'RECEPTIONIST',
+    DOCTOR = 'DOCTOR',
+    ADMIN = 'ADMIN',
+  }
+=== FILE: backend\src\common\guards\jwt-auth.guard.ts ===
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+=== FILE: backend\src\common\guards\roles.guard.ts ===
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+import { Role } from '../enums/role.enum';
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const requiredRoles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!requiredRoles) return true;
+
+    const { user } = context.switchToHttp().getRequest();
+    console.log('ðŸ‘‰ RolesGuard - user:', user);
+console.log('ðŸ‘‰ RolesGuard - requiredRoles:', requiredRoles);
+    if (!requiredRoles.includes(user?.role)) {
+      throw new ForbiddenException('B?n khï¿½ng cï¿½ quy?n truy c?p');
+    }
+    return true;
+  }
+}
+=== FILE: backend\src\doctor\doctor.controller.ts ===
+import { Body, Controller, Get, Param, Post, UseGuards, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { DoctorService } from './doctor.service';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import { ClinicalNoteDto } from './dto/clinical-note.dto';
+import { LabOrderDto } from './dto/lab-order.dto';
+import { PrescriptionDto } from './dto/prescription.dto';
+
+@ApiTags('Doctor')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.DOCTOR, Role.ADMIN)
+@Controller('doctor')
+export class DoctorController {
+  constructor(private doctorService: DoctorService) {}
+
+  @Get('queue')
+  getQueue(@Req() req: any) {
+    return this.doctorService.getQueue(req.user.id);
+  }
+
+  @Get('drugs')
+  getDrugs() {
+    return this.doctorService.getDrugs();
+  }
+
+  @Post('schedules')
+  createSchedule(@Body() body: any, @Req() req: any) {
+    return this.doctorService.createSchedule(req.user.id, body);
+  }
+
+  @Post('queue/:id/call')
+  callPatient(@Param('id') ticketId: string) {
+    return this.doctorService.callPatient(ticketId);
+  }
+
+  @Post('visits/:id/clinical-note')
+  saveClinicalNote(@Param('id') visitId: string, @Body() dto: ClinicalNoteDto) {
+    return this.doctorService.saveClinicalNote(visitId, dto);
+  }
+
+  @Post('visits/:id/lab-orders')
+  createLabOrder(@Param('id') visitId: string, @Body() dto: LabOrderDto) {
+    return this.doctorService.createLabOrder(visitId, dto);
+  }
+
+  @Post('visits/:id/prescription')
+  createPrescription(@Param('id') visitId: string, @Body() dto: PrescriptionDto) {
+    return this.doctorService.createPrescription(visitId, dto);
+  }
+
+  @Post('visits/:id/complete')
+  completeVisit(@Param('id') visitId: string) {
+    return this.doctorService.completeVisit(visitId);
+  }
+}
+=== FILE: backend\src\doctor\doctor.module.ts ===
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { DoctorController } from './doctor.controller';
+import { DoctorService } from './doctor.service';
+import { Visit, QueueTicket, ClinicalNote, LabOrder, Prescription, PrescriptionItem } from '../entities';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Visit, QueueTicket, ClinicalNote, LabOrder, Prescription, PrescriptionItem])],
+  controllers: [DoctorController],
+  providers: [DoctorService],
+})
+export class DoctorModule {}
+=== FILE: backend\src\doctor\doctor.service.ts ===
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { randomUUID } from 'crypto';
+import {
+  Visit, QueueTicket, QueueStatus, ClinicalNote, LabOrder,
+  LabOrderStatus, Prescription, PrescriptionItem, VisitStatus,
+} from '../entities';
+
+@Injectable()
+export class DoctorService {
+  constructor(
+    @InjectRepository(Visit) private visitRepo: Repository<Visit>,
+    @InjectRepository(QueueTicket) private queueRepo: Repository<QueueTicket>,
+    @InjectRepository(ClinicalNote) private clinicalRepo: Repository<ClinicalNote>,
+    @InjectRepository(LabOrder) private labRepo: Repository<LabOrder>,
+    @InjectRepository(Prescription) private presRepo: Repository<Prescription>,
+    @InjectRepository(PrescriptionItem) private presItemRepo: Repository<PrescriptionItem>,
+  ) {}
+
+  async getQueue(userId: string) {
+    const doctorRepo = this.visitRepo.manager.getRepository('Doctor');
+    const doctor = await doctorRepo.findOne({ where: { userId } }) as any;
+    if (!doctor) return [];
+
+    return this.queueRepo.find({
+      where: {
+        status: In([QueueStatus.WAITING, QueueStatus.CALLED]),
+        visit: { doctorId: doctor.id } as any,
+      },
+      relations: { visit: { patient: true } } as any,
+      order: { number: 'ASC' },
+    });
+  }
+
+  async callPatient(ticketId: string) {
+    const ticket = await this.queueRepo.findOne({
+      where: { id: ticketId },
+      relations: { visit: true } as any,
+    });
+    if (!ticket) throw new NotFoundException('Không tìm thấy vé');
+
+    ticket.status = QueueStatus.CALLED;
+    ticket.calledAt = new Date();
+    await this.queueRepo.save(ticket);
+
+    const visit = ticket.visit;
+    visit.status = VisitStatus.IN_CONSULTATION;
+    visit.startedAt = new Date();
+    await this.visitRepo.save(visit);
+
+    return { message: 'Đã gọi bệnh nhân', ticket };
+  }
+
+  async saveClinicalNote(visitId: string, dto: any) {
+    let note = await this.clinicalRepo.findOne({ where: { visitId } });
+    if (!note) {
+      note = new ClinicalNote();
+      note.id = randomUUID().replace(/-/g, '').slice(0, 26);
+      note.visitId = visitId;
+    }
+    Object.assign(note, dto);
+    return this.clinicalRepo.save(note);
+  }
+
+  async createLabOrder(visitId: string, dto: any) {
+    const labOrder = this.labRepo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      visitId,
+      items: dto.items,
+      note: dto.note,
+      status: LabOrderStatus.PENDING,
+    } as any);
+    await this.labRepo.save(labOrder);
+
+    const visit = await this.visitRepo.findOne({ where: { id: visitId } });
+    if (visit) {
+      visit.status = VisitStatus.PENDING_LAB;
+      await this.visitRepo.save(visit);
+    }
+    return labOrder;
+  }
+
+  async createPrescription(visitId: string, dto: any) {
+    const visit = await this.visitRepo.findOne({
+      where: { id: visitId },
+      relations: { patient: true } as any,
+    });
+    if (!visit) throw new NotFoundException('Không tìm thấy ca khám');
+
+    const warnings: any[] = [];
+    const allergies: string[] = (visit.patient as any)?.allergies || [];
+
+    if (dto.items && dto.items.length > 0) {
+      const drugRepo = this.visitRepo.manager.getRepository('Drug');
+      for (const item of dto.items) {
+        const drug = await drugRepo.findOne({ where: { id: item.drugId } }) as any;
+        if (!drug) {
+          throw new BadRequestException(`Thuốc với ID ${item.drugId} không tồn tại`);
+        }
+        const contra: string[] = drug.contraindications || [];
+        const matched = allergies.filter(a =>
+          contra.some(c => c.toLowerCase().includes(a.toLowerCase()))
+        );
+        if (matched.length > 0) {
+          warnings.push({
+            type: 'ALLERGY',
+            drugId: drug.id,
+            drugName: drug.name,
+            message: `Bệnh nhân dị ứng ${matched.join(', ')} — thuốc ${drug.name} có chống chỉ định`,
+            severity: 'HIGH',
+          });
+        }
+      }
+    }
+
+    const pres = new Prescription();
+    pres.id = randomUUID().replace(/-/g, '').slice(0, 26);
+    pres.visitId = visitId;
+    pres.diagnosisIcd10 = dto.diagnosisIcd10;
+    pres.advice = dto.advice;
+    await this.presRepo.save(pres);
+
+    if (dto.items && dto.items.length > 0) {
+      const items = dto.items.map((item: any) => {
+        const pi = new PrescriptionItem();
+        pi.id = randomUUID().replace(/-/g, '').slice(0, 26);
+        pi.prescriptionId = pres.id;
+        pi.drugId = item.drugId;
+        pi.dosage = item.dosage;
+        pi.qty = item.qty;
+        pi.days = item.days;
+        return pi;
+      });
+      await this.presItemRepo.save(items);
+    }
+
+    return { prescription: pres, warnings };
+  }
+
+  async completeVisit(visitId: string) {
+    const visit = await this.visitRepo.findOne({ where: { id: visitId } });
+    if (!visit) throw new NotFoundException('Không tìm thấy ca khám');
+
+    visit.status = VisitStatus.COMPLETED;
+    visit.completedAt = new Date();
+    await this.visitRepo.save(visit);
+
+    return { message: 'Đã hoàn thành ca khám', visit };
+  }
+
+  async createSchedule(userId: string, dto: any) {
+    const doctorRepo = this.visitRepo.manager.getRepository('Doctor');
+    const doctor = await doctorRepo.findOne({ where: { userId } }) as any;
+    if (!doctor) throw new Error('Không tìm thấy hồ sơ bác sĩ cho tài khoản này!');
+
+    const scheduleRepo = this.visitRepo.manager.getRepository('Schedule');
+    const schedule = scheduleRepo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      doctorId: doctor.id,
+      date: dto.date,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      isBooked: false,
+    } as any);
+    await scheduleRepo.save(schedule);
+    return { message: 'Tạo lịch thành công', schedule };
+  }
+
+  // Lấy danh sách thuốc đang active — cho dropdown kê đơn
+  async getDrugs() {
+    return this.visitRepo.manager.getRepository('Drug').find({
+      where: { isActive: true } as any,
+      order: { name: 'ASC' },
+    });
+  }
+}
+=== FILE: backend\src\doctor\dto\clinical-note.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, IsOptional, IsObject } from 'class-validator';
+
+export class ClinicalNoteDto {
+  @ApiProperty({ example: 'Äau Ä‘áº§u, chÃ³ng máº·t' })
+  @IsString()
+  @IsNotEmpty()
+  symptoms: string;
+
+  @ApiProperty({ example: { mach: 80, huyetAp: '120/80', nhietDo: 37 }, required: false })
+  @IsObject()
+  @IsOptional()
+  vitals?: any;
+
+  @ApiProperty({ example: 'R51', required: false })
+  @IsString()
+  @IsOptional()
+  diagnosisIcd10?: string;
+
+  @ApiProperty({ example: 'Uá»‘ng nhiá»u nÆ°á»›c', required: false })
+  @IsString()
+  @IsOptional()
+  advice?: string;
+}
+=== FILE: backend\src\doctor\dto\lab-order.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+
+export class LabOrderDto {
+  @ApiProperty({ example: [{ code: 'XN-MAU', name: 'XÃ©t nghiá»‡m mÃ¡u' }] })
+  @IsArray()
+  @IsNotEmpty()
+  items: { code: string; name: string }[];
+
+  @ApiProperty({ example: 'Nghi ngá» thiáº¿u mÃ¡u', required: false })
+  @IsString()
+  @IsOptional()
+  note?: string;
+}
+=== FILE: backend\src\doctor\dto\prescription.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+
+export class PrescriptionDto {
+  @ApiProperty({ example: [{ drugId: '01DRUG...', dosage: '500mg x 2', qty: 10, days: 5 }] })
+  @IsArray()
+  @IsNotEmpty()
+  items: { drugId: string; dosage: string; qty: number; days?: number }[];
+
+  @ApiProperty({ example: 'R51', required: false })
+  @IsString()
+  @IsOptional()
+  diagnosisIcd10?: string;
+
+  @ApiProperty({ example: 'Uá»‘ng nhiá»u nÆ°á»›c', required: false })
+  @IsString()
+  @IsOptional()
+  advice?: string;
+}
+=== FILE: backend\src\entities\appointment.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn,
+    ManyToOne, JoinColumn, OneToOne,
+  } from 'typeorm';
+  import { Patient } from './patient.entity';
+  import { Doctor } from './doctor.entity';
+  import { Schedule } from './schedule.entity';
+  import { Visit } from './visit.entity';
+  
+  @Entity('appointments')
+  export class Appointment {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'patient_id', length: 26 })
+    patientId: string;
+  
+    @Column({ name: 'doctor_id', length: 26 })
+    doctorId: string;
+  
+    @Column({ name: 'schedule_id', length: 26 })
+    scheduleId: string;
+  
+    @Column({ name: 'qr_code', length: 100, unique: true })
+    qrCode: string;
+  
+    @Column({
+      type: 'enum',
+      enum: ['BOOKED', 'CHECKED_IN', 'CANCELLED', 'NO_SHOW'],
+      default: 'BOOKED',
+    })
+    status: string;
+  
+    @Column({ type: 'text', nullable: true })
+    reason: string;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+  
+    @ManyToOne(() => Patient, (patient) => patient.appointments)
+    @JoinColumn({ name: 'patient_id' })
+    patient: Patient;
+  
+    @ManyToOne(() => Doctor, (doctor) => doctor.appointments)
+    @JoinColumn({ name: 'doctor_id' })
+    doctor: Doctor;
+  
+    @ManyToOne(() => Schedule)
+    @JoinColumn({ name: 'schedule_id' })
+    schedule: Schedule;
+  
+    @OneToOne(() => Visit, (visit) => visit.appointment)
+    visit: Visit;
+  }
+=== FILE: backend\src\entities\audit-log.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { User } from './user.entity';
+  
+  @Entity('audit_logs')
+  export class AuditLog {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'user_id', length: 26, nullable: true })
+    userId: string;
+  
+    @Column({ length: 100 })
+    action: string;
+  
+    @Column({ length: 50, nullable: true })
+    entity: string;
+  
+    @Column({ name: 'entity_id', length: 26, nullable: true })
+    entityId: string;
+  
+    @Column({ type: 'json', nullable: true })
+    metadata: any;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @ManyToOne(() => User, { nullable: true })
+    @JoinColumn({ name: 'user_id' })
+    user: User;
+  }
+=== FILE: backend\src\entities\clinical-note.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn,
+    OneToOne, JoinColumn,
+  } from 'typeorm';
+  import { Visit } from './visit.entity';
+  
+  @Entity('clinical_notes')
+  export class ClinicalNote {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'visit_id', length: 26, unique: true })
+    visitId: string;
+  
+    @Column({ type: 'text', nullable: true })
+    symptoms: string;
+  
+    @Column({ type: 'json', nullable: true })
+    vitals: { mach?: number; huyetAp?: string; nhietDo?: number };
+  
+    @Column({ name: 'diagnosis_icd10', length: 20, nullable: true })
+    diagnosisIcd10: string;
+  
+    @Column({ type: 'text', nullable: true })
+    advice: string;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+  
+    @OneToOne(() => Visit, (visit) => visit.clinicalNote)
+    @JoinColumn({ name: 'visit_id' })
+    visit: Visit;
+  }
+=== FILE: backend\src\entities\doctor.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn,
+    OneToOne, JoinColumn, ManyToOne, OneToMany,
+  } from 'typeorm';
+  import { User } from './user.entity';
+  import { Specialty } from './specialty.entity';
+  import { Schedule } from './schedule.entity';
+  import { Appointment } from './appointment.entity';
+  import { Visit } from './visit.entity';
+  
+  @Entity('doctors')
+  export class Doctor {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'user_id', length: 26, unique: true })
+    userId: string;
+  
+    @Column({ name: 'full_name', length: 100 })
+    fullName: string;
+  
+    @Column({ name: 'specialty_id', length: 26 })
+    specialtyId: string;
+  
+    @Column({ name: 'room_no', length: 20, nullable: true })
+    roomNo: string;
+  
+    @Column({ type: 'text', nullable: true })
+    bio: string;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @OneToOne(() => User, (user) => user.doctor)
+    @JoinColumn({ name: 'user_id' })
+    user: User;
+  
+    @ManyToOne(() => Specialty, (specialty) => specialty.doctors)
+    @JoinColumn({ name: 'specialty_id' })
+    specialty: Specialty;
+  
+    @OneToMany(() => Schedule, (schedule) => schedule.doctor)
+    schedules: Schedule[];
+  
+    @OneToMany(() => Appointment, (appointment) => appointment.doctor)
+    appointments: Appointment[];
+  
+    @OneToMany(() => Visit, (visit) => visit.doctor)
+    visits: Visit[];
+  }
+=== FILE: backend\src\entities\drug.entity.ts ===
+import { Entity, PrimaryColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
+import { PrescriptionItem } from './prescription-item.entity';
+
+@Entity('drugs')
+export class Drug {
+  @PrimaryColumn({ length: 26 })
+  id: string;
+
+  @Column({ length: 200 })
+  name: string;
+
+  @Column({ length: 50, nullable: true })
+  unit: string;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  price: number;
+
+  @Column({ type: 'int', default: 0 })
+  stock: number;
+
+  @Column({ type: 'json', nullable: true })
+  contraindications: string[];
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @OneToMany(() => PrescriptionItem, (item) => item.drug)
+  prescriptionItems: PrescriptionItem[];
+}
+=== FILE: backend\src\entities\index.ts ===
+export * from './user.entity';
+export * from './patient.entity';
+export * from './doctor.entity';
+export * from './specialty.entity';
+export * from './schedule.entity';
+export * from './appointment.entity';
+export * from './visit.entity';
+export * from './queue-ticket.entity';
+export * from './clinical-note.entity';
+export * from './drug.entity';
+export * from './prescription.entity';
+export * from './prescription-item.entity';
+export * from './lab-order.entity';
+export * from './invoice.entity';
+export * from './audit-log.entity';
+=== FILE: backend\src\entities\invoice.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { Visit } from './visit.entity';
+  
+  export enum InvoiceType {
+    CONSULT = 'CONSULT',
+    LAB = 'LAB',
+    MEDICINE = 'MEDICINE',
+  }
+  
+  export enum InvoiceStatus {
+    PENDING = 'PENDING',
+    PAID = 'PAID',
+    CANCELLED = 'CANCELLED',
+  }
+  
+  @Entity('invoices')
+  export class Invoice {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'visit_id', length: 26 })
+    visitId: string;
+  
+    @Column({ type: 'enum', enum: InvoiceType })
+    type: InvoiceType;
+  
+    @Column({ type: 'decimal', precision: 12, scale: 2 })
+    amount: number;
+  
+    @Column({ type: 'enum', enum: ['CASH', 'CARD', 'TRANSFER'], default: 'CASH' })
+    method: string;
+  
+    @Column({ type: 'enum', enum: InvoiceStatus, default: InvoiceStatus.PENDING })
+    status: InvoiceStatus;
+  
+    @Column({ type: 'text', nullable: true })
+    note: string;
+  
+    @Column({ name: 'paid_at', type: 'timestamp', nullable: true })
+    paidAt: Date;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @ManyToOne(() => Visit, (visit) => visit.invoices)
+    @JoinColumn({ name: 'visit_id' })
+    visit: Visit;
+  }
+=== FILE: backend\src\entities\lab-order.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { Visit } from './visit.entity';
+  
+  export enum LabOrderStatus {
+    PENDING = 'PENDING',
+    IN_PROGRESS = 'IN_PROGRESS',
+    COMPLETED = 'COMPLETED',
+    CANCELLED = 'CANCELLED',
+  }
+  
+  @Entity('lab_orders')
+  export class LabOrder {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'visit_id', length: 26 })
+    visitId: string;
+  
+    @Column({ type: 'json' })
+    items: { code: string; name: string }[];
+  
+    @Column({ type: 'text', nullable: true })
+    note: string;
+  
+    @Column({ type: 'enum', enum: LabOrderStatus, default: LabOrderStatus.PENDING })
+    status: LabOrderStatus;
+  
+    @Column({ type: 'json', nullable: true })
+    result: any;
+  
+    @Column({ name: 'approved_by', length: 26, nullable: true })
+    approvedBy: string;
+  
+    @Column({ name: 'completed_at', type: 'timestamp', nullable: true })
+    completedAt: Date;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @ManyToOne(() => Visit, (visit) => visit.labOrders)
+    @JoinColumn({ name: 'visit_id' })
+    visit: Visit;
+  }
+=== FILE: backend\src\entities\patient.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn,
+    OneToOne, JoinColumn, OneToMany,
+  } from 'typeorm';
+  import { User } from './user.entity';
+  import { Appointment } from './appointment.entity';
+  import { Visit } from './visit.entity';
+  
+  @Entity('patients')
+  export class Patient {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'user_id', length: 26, nullable: true })
+    userId: string;
+  
+    @Column({ name: 'full_name', length: 100 })
+    fullName: string;
+  
+    @Column({ type: 'date', nullable: true })
+    dob: Date;
+  
+    @Column({ type: 'enum', enum: ['MALE', 'FEMALE', 'OTHER'], nullable: true })
+    gender: string;
+  
+    @Column({ length: 20, unique: true, nullable: true })
+    phone: string;
+  
+    @Column({ length: 20, unique: true, nullable: true })
+    cccd: string;
+  
+    @Column({ type: 'text', nullable: true })
+    address: string;
+  
+    @Column({ type: 'json', nullable: true })
+    allergies: string[];
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+  
+    @OneToOne(() => User, (user) => user.patient, { nullable: true })
+    @JoinColumn({ name: 'user_id' })
+    user: User;
+  
+    @OneToMany(() => Appointment, (appointment) => appointment.patient)
+    appointments: Appointment[];
+  
+    @OneToMany(() => Visit, (visit) => visit.patient)
+    visits: Visit[];
+  }
+=== FILE: backend\src\entities\prescription-item.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { Prescription } from './prescription.entity';
+  import { Drug } from './drug.entity';
+  
+  @Entity('prescription_items')
+  export class PrescriptionItem {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'prescription_id', length: 26 })
+    prescriptionId: string;
+  
+    @Column({ name: 'drug_id', length: 26 })
+    drugId: string;
+  
+    @Column({ length: 100, nullable: true })
+    dosage: string;
+  
+    @Column({ type: 'int' })
+    qty: number;
+  
+    @Column({ type: 'int', nullable: true })
+    days: number;
+  
+    @ManyToOne(() => Prescription, (prescription) => prescription.items)
+    @JoinColumn({ name: 'prescription_id' })
+    prescription: Prescription;
+  
+    @ManyToOne(() => Drug, (drug) => drug.prescriptionItems)
+    @JoinColumn({ name: 'drug_id' })
+    drug: Drug;
+  }
+=== FILE: backend\src\entities\prescription.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn,
+    OneToOne, JoinColumn, OneToMany,
+  } from 'typeorm';
+  import { Visit } from './visit.entity';
+  import { PrescriptionItem } from './prescription-item.entity';
+  
+  @Entity('prescriptions')
+  export class Prescription {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'visit_id', length: 26 })
+    visitId: string;
+  
+    @Column({ name: 'diagnosis_icd10', length: 20, nullable: true })
+    diagnosisIcd10: string;
+  
+    @Column({ type: 'text', nullable: true })
+    advice: string;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @OneToOne(() => Visit, (visit) => visit.prescription)
+    @JoinColumn({ name: 'visit_id' })
+    visit: Visit;
+  
+    @OneToMany(() => PrescriptionItem, (item) => item.prescription)
+    items: PrescriptionItem[];
+  }
+=== FILE: backend\src\entities\queue-ticket.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { Visit } from './visit.entity';
+  
+  export enum QueueType {
+    RECEPTION = 'RECEPTION',
+    DOCTOR = 'DOCTOR',
+  }
+  
+  export enum QueueStatus {
+    WAITING = 'WAITING',
+    CALLED = 'CALLED',
+    SERVING = 'SERVING',
+    DONE = 'DONE',
+    SKIPPED = 'SKIPPED',
+  }
+  
+  @Entity('queue_tickets')
+  export class QueueTicket {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'visit_id', length: 26 })
+    visitId: string;
+  
+    @Column({ type: 'enum', enum: QueueType })
+    type: QueueType;
+  
+    @Column({ type: 'int' })
+    number: number;
+  
+    @Column({ type: 'enum', enum: QueueStatus, default: QueueStatus.WAITING })
+    status: QueueStatus;
+  
+    @Column({ name: 'called_at', type: 'timestamp', nullable: true })
+    calledAt: Date;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @ManyToOne(() => Visit, (visit) => visit.queueTickets)
+    @JoinColumn({ name: 'visit_id' })
+    visit: Visit;
+  }
+=== FILE: backend\src\entities\schedule.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, ManyToOne, JoinColumn,
+  } from 'typeorm';
+  import { Doctor } from './doctor.entity';
+  
+  @Entity('schedules')
+  export class Schedule {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'doctor_id', length: 26 })
+    doctorId: string;
+  
+    @Column({ type: 'date' })
+    date: Date;
+  
+    @Column({ name: 'start_time', type: 'time' })
+    startTime: string;
+  
+    @Column({ name: 'end_time', type: 'time' })
+    endTime: string;
+  
+    @Column({ name: 'is_booked', default: false })
+    isBooked: boolean;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @ManyToOne(() => Doctor, (doctor) => doctor.schedules)
+    @JoinColumn({ name: 'doctor_id' })
+    doctor: Doctor;
+  }
+=== FILE: backend\src\entities\specialty.entity.ts ===
+import { Entity, PrimaryColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
+import { Doctor } from './doctor.entity';
+
+@Entity('specialties')
+export class Specialty {
+  @PrimaryColumn({ length: 26 })
+  id: string;
+
+  @Column({ length: 100 })
+  name: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  price: number;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @OneToMany(() => Doctor, (doctor) => doctor.specialty)
+  doctors: Doctor[];
+}
+=== FILE: backend\src\entities\user.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, OneToOne,
+  } from 'typeorm';
+  import { Role } from '../common/enums/role.enum';
+  import { Patient } from './patient.entity';
+  import { Doctor } from './doctor.entity';
+  
+  @Entity('users')
+  export class User {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ unique: true, length: 50 })
+    username: string;
+  
+    @Column({ name: 'password_hash', length: 255 })
+    passwordHash: string;
+  
+    @Column({ type: 'enum', enum: Role })
+    role: Role;
+  
+    @Column({ name: 'is_active', default: true })
+    isActive: boolean;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+  
+    @OneToOne(() => Patient, (patient) => patient.user)
+    patient: Patient;
+  
+    @OneToOne(() => Doctor, (doctor) => doctor.user)
+    doctor: Doctor;
+  }
+=== FILE: backend\src\entities\visit.entity.ts ===
+import {
+    Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn,
+    ManyToOne, JoinColumn, OneToOne, OneToMany,
+  } from 'typeorm';
+  import { Patient } from './patient.entity';
+  import { Doctor } from './doctor.entity';
+  import { Appointment } from './appointment.entity';
+  import { QueueTicket } from './queue-ticket.entity';
+  import { ClinicalNote } from './clinical-note.entity';
+  import { Prescription } from './prescription.entity';
+  import { LabOrder } from './lab-order.entity';
+  import { Invoice } from './invoice.entity';
+  
+  export enum VisitStatus {
+    BOOKED = 'BOOKED',
+    CHECKED_IN = 'CHECKED_IN',
+    WAITING_DOCTOR = 'WAITING_DOCTOR',
+    IN_CONSULTATION = 'IN_CONSULTATION',
+    PENDING_LAB = 'PENDING_LAB',
+    COMPLETED = 'COMPLETED',
+    CANCELLED = 'CANCELLED',
+    NO_SHOW = 'NO_SHOW',
+  }
+  
+  @Entity('visits')
+  export class Visit {
+    @PrimaryColumn({ length: 26 })
+    id: string;
+  
+    @Column({ name: 'appointment_id', length: 26, nullable: true })
+    appointmentId: string;
+  
+    @Column({ name: 'patient_id', length: 26 })
+    patientId: string;
+  
+    @Column({ name: 'doctor_id', length: 26 })
+    doctorId: string;
+  
+    @Column({ type: 'enum', enum: VisitStatus, default: VisitStatus.BOOKED })
+    status: VisitStatus;
+  
+    @Column({ name: 'queue_number', type: 'int', nullable: true })
+    queueNumber: number;
+  
+    @Column({ name: 'checked_in_at', type: 'timestamp', nullable: true })
+    checkedInAt: Date;
+  
+    @Column({ name: 'started_at', type: 'timestamp', nullable: true })
+    startedAt: Date;
+  
+    @Column({ name: 'completed_at', type: 'timestamp', nullable: true })
+    completedAt: Date;
+  
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+  
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+  
+    @OneToOne(() => Appointment, (appointment) => appointment.visit, { nullable: true })
+    @JoinColumn({ name: 'appointment_id' })
+    appointment: Appointment;
+  
+    @ManyToOne(() => Patient, (patient) => patient.visits)
+    @JoinColumn({ name: 'patient_id' })
+    patient: Patient;
+  
+    @ManyToOne(() => Doctor, (doctor) => doctor.visits)
+    @JoinColumn({ name: 'doctor_id' })
+    doctor: Doctor;
+  
+    @OneToMany(() => QueueTicket, (ticket) => ticket.visit)
+    queueTickets: QueueTicket[];
+  
+    @OneToOne(() => ClinicalNote, (note) => note.visit)
+    clinicalNote: ClinicalNote;
+  
+    @OneToOne(() => Prescription, (prescription) => prescription.visit)
+    prescription: Prescription;
+  
+    @OneToMany(() => LabOrder, (labOrder) => labOrder.visit)
+    labOrders: LabOrder[];
+  
+    @OneToMany(() => Invoice, (invoice) => invoice.visit)
+    invoices: Invoice[];
+  }
+=== FILE: backend\src\patient\patient.controller.ts ===
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { PatientService } from './patient.service';
+import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+
+@ApiTags('Patient')
+@Controller('patient')
+export class PatientController {
+  constructor(private patientService: PatientService) {}
+
+  @Get('specialties')
+  getSpecialties() {
+    return this.patientService.getSpecialties();
+  }
+
+  @Get('specialties/:id/doctors')
+  getDoctors(@Param('id') id: string) {
+    return this.patientService.getDoctorsBySpecialty(id);
+  }
+
+  @Get('doctors/:id/slots')
+  getSlots(@Param('id') id: string, @Query('date') date: string) {
+    return this.patientService.getSlots(id, date);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('appointments')
+  createAppointment(@CurrentUser() user: any, @Body() dto: CreateAppointmentDto) {
+    if (!user.patientId) {
+      throw new BadRequestException('Chá»‰ bá»‡nh nhÃ¢n má»›i cÃ³ thá»ƒ Ä‘áº·t lá»‹ch');
+    }
+    return this.patientService.createAppointment(user.patientId, dto);
+  }
+
+  @Post('checkin')
+  checkin(@Body('qrCode') qrCode: string) {
+    return this.patientService.checkin(qrCode);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/appointments')
+  getMyAppointments(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyAppointments(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/visits')
+  getMyVisits(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyVisits(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/prescriptions')
+  getMyPrescriptions(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyPrescriptions(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/invoices')
+  getMyInvoices(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyInvoices(patientId);
+  }
+}
+=== FILE: backend\src\patient\patient.module.ts ===
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { PatientController } from './patient.controller';
+import { PatientService } from './patient.service';
+import { Appointment, Doctor, Schedule, Specialty, Visit } from '../entities';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Specialty, Doctor, Schedule, Appointment, Visit])],
+  controllers: [PatientController],
+  providers: [PatientService],
+})
+export class PatientModule {}
+=== FILE: backend\src\patient\patient.service.ts ===
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { randomUUID } from 'crypto';
+import { Appointment, Doctor, Schedule, Specialty, Visit } from '../entities';
+import { CreateAppointmentDto } from './dto/create-appointment.dto';
+
+@Injectable()
+export class PatientService {
+  constructor(
+    @InjectRepository(Specialty) private specialtyRepo: Repository<Specialty>,
+    @InjectRepository(Doctor) private doctorRepo: Repository<Doctor>,
+    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>,
+    @InjectRepository(Appointment) private appointmentRepo: Repository<Appointment>,
+    @InjectRepository(Visit) private visitRepo: Repository<Visit>,
+  ) {}
+
+  async getSpecialties() {
+    return this.specialtyRepo.find();
+  }
+
+  async getDoctorsBySpecialty(specialtyId: string) {
+    return this.doctorRepo.find({ where: { specialtyId } });
+  }
+
+  async getSlots(doctorId: string, date: string) {
+    const searchDate = new Date(date).toISOString().split('T')[0];
+    return this.scheduleRepo.find({
+      where: { doctorId, date: searchDate as any, isBooked: false },
+      order: { startTime: 'ASC' },
+    });
+  }
+
+  async createAppointment(patientId: string, dto: CreateAppointmentDto) {
+    const schedule = await this.scheduleRepo.findOne({ where: { id: dto.slotId } });
+    if (!schedule || schedule.isBooked) throw new BadRequestException('Slot không khả dụng');
+
+    const qrCode = `APT-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const appointment = this.appointmentRepo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      patientId,
+      doctorId: dto.doctorId,
+      scheduleId: dto.slotId,
+      qrCode,
+      reason: dto.reason,
+    } as any);
+
+    schedule.isBooked = true;
+    await this.scheduleRepo.save(schedule);
+    await this.appointmentRepo.save(appointment);
+
+    return appointment;
+  }
+
+  async checkin(qrCode: string) {
+    const cleanQr = qrCode?.trim();
+    const appointment = await this.appointmentRepo.findOne({ where: { qrCode: cleanQr } });
+    if (!appointment) throw new NotFoundException('QR không hợp lệ');
+    if (appointment.status !== 'BOOKED') throw new BadRequestException('Lịch hẹn không hợp lệ');
+
+    appointment.status = 'CHECKED_IN' as any;
+    await this.appointmentRepo.save(appointment);
+
+    const visit = this.visitRepo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      appointmentId: appointment.id,
+      patientId: appointment.patientId,
+      doctorId: appointment.doctorId,
+      status: 'CHECKED_IN',
+      checkedInAt: new Date(),
+    } as any);
+    await this.visitRepo.save(visit);
+
+    return { message: 'Check-in thành công', visit };
+  }
+
+  async getMyAppointments(patientId: string) {
+    return this.appointmentRepo.find({
+      where: { patientId },
+      relations: { doctor: true, schedule: true } as any,
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async getMyVisits(patientId: string) {
+    return this.visitRepo.find({
+      where: { patientId },
+      relations: { doctor: true, appointment: true } as any,
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async getMyPrescriptions(patientId: string) {
+    const visits = await this.visitRepo.find({
+      where: { patientId },
+      relations: { prescription: { items: { drug: true } } } as any,
+      order: { createdAt: 'DESC' },
+    });
+    return visits
+      .filter((v: any) => v.prescription)
+      .map((v: any) => ({
+        visitId: v.id,
+        createdAt: v.createdAt,
+        prescription: v.prescription,
+      }));
+  }
+
+  async getMyInvoices(patientId: string) {
+    const invoiceRepo = this.visitRepo.manager.getRepository('Invoice');
+    const visits = await this.visitRepo.find({ where: { patientId } });
+    const visitIds = visits.map(v => v.id);
+    if (visitIds.length === 0) return [];
+    return invoiceRepo.find({
+      where: { visitId: In(visitIds) } as any,
+      order: { createdAt: 'DESC' },
+    });
+  }
+}
+=== FILE: backend\src\patient\dto\create-appointment.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, IsOptional } from 'class-validator';
+
+export class CreateAppointmentDto {
+  @ApiProperty({ example: '01DOCTOR0000000000000001' })
+  @IsString()
+  @IsNotEmpty()
+  doctorId: string;
+
+  @ApiProperty({ example: '01SCHED00000000000000001' })
+  @IsString()
+  @IsNotEmpty()
+  slotId: string;
+
+  @ApiProperty({ example: '2026-11-25' })
+  @IsString()
+  @IsNotEmpty()
+  date: string;
+
+  @ApiProperty({ example: 'Äau Ä‘áº§u', required: false })
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+=== FILE: backend\src\reception\reception.controller.ts ===
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ReceptionService } from './reception.service';
+import { CheckinDto } from './dto/checkin.dto';
+import { PaymentDto } from './dto/payment.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+
+@ApiTags('Reception')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.RECEPTIONIST, Role.ADMIN)
+@Controller('reception')
+export class ReceptionController {
+  constructor(private receptionService: ReceptionService) {}
+
+  @Post('checkin/scan')
+  scanCheckin(@Body() dto: CheckinDto) {
+    return this.receptionService.scanCheckin(dto.qrCode);
+  }
+
+  @Post('visits/:id/pay-and-enqueue')
+  payAndEnqueue(@Param('id') id: string, @Body() dto: PaymentDto) {
+    return this.receptionService.payAndEnqueue(id, dto);
+  }
+
+  @Get('queues')
+  getQueue() {
+    return this.receptionService.getQueue();
+  }
+}
+=== FILE: backend\src\reception\reception.module.ts ===
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ReceptionController } from './reception.controller';
+import { ReceptionService } from './reception.service';
+import { Appointment, Visit, Invoice, QueueTicket } from '../entities';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Appointment, Visit, Invoice, QueueTicket])],
+  controllers: [ReceptionController],
+  providers: [ReceptionService],
+})
+export class ReceptionModule {}
+=== FILE: backend\src\reception\reception.service.ts ===
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
+import {
+  Appointment, Visit, Invoice, QueueTicket,
+  QueueType, QueueStatus, VisitStatus,
+} from '../entities';
+
+@Injectable()
+export class ReceptionService {
+  constructor(
+    @InjectRepository(Appointment) private appointmentRepo: Repository<Appointment>,
+    @InjectRepository(Visit) private visitRepo: Repository<Visit>,
+    @InjectRepository(Invoice) private invoiceRepo: Repository<Invoice>,
+    @InjectRepository(QueueTicket) private queueRepo: Repository<QueueTicket>,
+  ) {}
+
+  async scanCheckin(qrCode: string) {
+    const cleanQr = qrCode?.trim();
+    console.log('👉 QR sau trim:', JSON.stringify(cleanQr));
+  
+    const appointment = await this.appointmentRepo.findOne({
+      where: { qrCode: cleanQr },
+      relations: { patient: true, doctor: true },
+    });
+  
+    if (!appointment) throw new NotFoundException('Không tìm thấy lịch hẹn');
+    if (appointment.status === 'CHECKED_IN') throw new BadRequestException('Đã check-in rồi');
+
+    appointment.status = 'CHECKED_IN' as any;
+    await this.appointmentRepo.save(appointment);
+
+    // Dùng new Visit() thay vì create() để tránh suy luận thành mảng
+    const visit = new Visit();
+    visit.id = randomUUID().replace(/-/g, '').slice(0, 26);
+    visit.appointmentId = appointment.id;
+    visit.patientId = appointment.patientId;
+    visit.doctorId = appointment.doctorId;
+    visit.status = VisitStatus.CHECKED_IN;
+    visit.checkedInAt = new Date();
+    await this.visitRepo.save(visit);
+
+    visit.status = VisitStatus.WAITING_DOCTOR;
+    await this.visitRepo.save(visit);
+
+    const lastTicket = await this.queueRepo.findOne({
+      where: { type: QueueType.DOCTOR },
+      order: { number: 'DESC' },
+    });
+    const nextNumber = lastTicket ? lastTicket.number + 1 : 1;
+
+    const ticket = new QueueTicket();
+    ticket.id = randomUUID().replace(/-/g, '').slice(0, 26);
+    ticket.visitId = visit.id;
+    ticket.type = QueueType.DOCTOR;
+    ticket.number = nextNumber;
+    ticket.status = QueueStatus.WAITING;
+    await this.queueRepo.save(ticket);
+
+    return { message: 'Check-in thành công', visit, ticket };
+  }
+
+  async payAndEnqueue(visitId: string, dto: any) {
+    const visit = await this.visitRepo.findOne({ where: { id: visitId } });
+    if (!visit) throw new NotFoundException('Không tìm thấy ca khám');
+
+    const invoice = new Invoice();
+    invoice.id = randomUUID().replace(/-/g, '').slice(0, 26);
+    invoice.visitId = visit.id;
+    invoice.type = 'CONSULT' as any;
+    invoice.amount = dto.amount;
+    invoice.method = dto.method;
+    invoice.status = 'PAID' as any;
+    invoice.paidAt = new Date();
+    invoice.note = dto.note;
+    await this.invoiceRepo.save(invoice);
+
+    visit.status = VisitStatus.WAITING_DOCTOR;
+    await this.visitRepo.save(visit);
+
+    const lastTicket = await this.queueRepo.findOne({
+      where: { type: QueueType.DOCTOR },
+      order: { number: 'DESC' },
+    });
+    const nextNumber = lastTicket ? lastTicket.number + 1 : 1;
+
+    const ticket = new QueueTicket();
+    ticket.id = randomUUID().replace(/-/g, '').slice(0, 26);
+    ticket.visitId = visit.id;
+    ticket.type = QueueType.DOCTOR;
+    ticket.number = nextNumber;
+    ticket.status = QueueStatus.WAITING;
+    await this.queueRepo.save(ticket);
+
+    return { message: 'Thanh toán và xếp hàng thành công', invoice, ticket };
+  }
+
+  async getQueue() {
+    return this.queueRepo.find({
+      where: { type: QueueType.DOCTOR, status: QueueStatus.WAITING },
+      relations: { visit: { patient: true } },
+      order: { number: 'ASC' },
+    });
+  }
+}
+=== FILE: backend\src\reception\dto\checkin.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString } from 'class-validator';
+
+export class CheckinDto {
+  @ApiProperty({ example: 'APT-1A2B3C4D' })
+  @IsString()
+  @IsNotEmpty()
+  qrCode: string;
+}
+=== FILE: backend\src\reception\dto\payment.dto.ts ===
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsNumber, IsString, IsOptional } from 'class-validator';
+
+export class PaymentDto {
+  @ApiProperty({ example: 150000 })
+  @IsNumber()
+  @IsNotEmpty()
+  amount: number;
+
+  @ApiProperty({ example: 'CASH', enum: ['CASH', 'CARD', 'TRANSFER'] })
+  @IsString()
+  @IsNotEmpty()
+  method: string;
+
+  @ApiProperty({ example: 'Thu phÃ­ khÃ¡m', required: false })
+  @IsString()
+  @IsOptional()
+  note?: string;
+}
+=== FILE: frontend\src\AdminDashboard.tsx ===
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from './api';
+
+export default function AdminDashboard() {
+  const navigate = useNavigate();
+  const [schedules, setSchedules] = useState([]);
+  const [metrics, setMetrics] = useState<any>(null);
+  const [message, setMessage] = useState('');
+
+  const displayName = localStorage.getItem('displayName') || 'Quáº£n trá»‹ viÃªn';
+
+  useEffect(() => {
+    api.get('/admin/schedules')
+      .then(res => setSchedules(res.data))
+      .catch(err => setMessage('Lá»—i khi táº£i lá»‹ch: ' + err.message));
+    api.get('/admin/dashboard/metrics')
+      .then(res => setMetrics(res.data))
+      .catch(() => {});
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/';
+  };
+
+  const formatDate = (dateString: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('vi-VN');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      <div className="flex justify-between items-center bg-purple-600 text-white p-4 shadow-md">
+        <h1 className="text-xl font-bold">Cá»•ng Quáº£n Trá»‹ ViÃªn - ChÃ o {displayName}</h1>
+        <button onClick={handleLogout} className="bg-red-500 px-4 py-2 rounded hover:bg-red-600">ÄÄƒng xuáº¥t</button>
+      </div>
+
+      <div className="p-8 max-w-6xl mx-auto">
+        {metrics && (
+          <div className="grid grid-cols-3 gap-4 mb-8">
+            <div className="bg-blue-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Tá»•ng ca hÃ´m nay</p>
+              <p className="text-3xl font-bold text-blue-700">{metrics.totalVisits}</p>
+            </div>
+            <div className="bg-yellow-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Äang chá»</p>
+              <p className="text-3xl font-bold text-yellow-700">{metrics.waiting}</p>
+            </div>
+            <div className="bg-green-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">HoÃ n thÃ nh</p>
+              <p className="text-3xl font-bold text-green-700">{metrics.completed}</p>
+            </div>
+          </div>
+        )}
+
+        <h2 className="text-2xl font-bold mb-6 text-purple-700">Lá»‹ch Trá»±c Cá»§a BÃ¡c SÄ©</h2>
+
+        {message && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{message}</div>}
+
+        <div className="bg-white rounded shadow-md overflow-hidden">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-purple-100">
+              <tr>
+                <th className="p-4 border-b">STT</th>
+                <th className="p-4 border-b">BÃ¡c SÄ©</th>
+                <th className="p-4 border-b">PhÃ²ng</th>
+                <th className="p-4 border-b">NgÃ y KhÃ¡m</th>
+                <th className="p-4 border-b">Khung Giá»</th>
+                <th className="p-4 border-b">Tráº¡ng ThÃ¡i</th>
+              </tr>
+            </thead>
+            <tbody>
+              {schedules.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-4 text-center text-gray-500">
+                    ChÆ°a cÃ³ lá»‹ch lÃ m viá»‡c nÃ o Ä‘Æ°á»£c táº¡o.
+                  </td>
+                </tr>
+              ) : (
+                schedules.map((schedule: any, index: number) => (
+                  <tr key={schedule.id} className="hover:bg-gray-50">
+                    <td className="p-4 border-b">{index + 1}</td>
+                    <td className="p-4 border-b font-semibold">{schedule.doctor?.fullName || 'N/A'}</td>
+                    <td className="p-4 border-b">{schedule.doctor?.roomNo || 'N/A'}</td>
+                    <td className="p-4 border-b">{formatDate(schedule.date)}</td>
+                    <td className="p-4 border-b">{schedule.startTime} - {schedule.endTime}</td>
+                    <td className="p-4 border-b">
+                      {schedule.isBooked ? (
+                        <span className="bg-red-100 text-red-700 px-2 py-1 rounded text-sm font-semibold">ÄÃ£ cÃ³ ngÆ°á»i Ä‘áº·t</span>
+                      ) : (
+                        <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-sm font-semibold">CÃ²n trá»‘ng</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+=== FILE: frontend\src\api.ts ===
+import axios from 'axios';
+
+export const api = axios.create({
+    baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
+    headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+=== FILE: frontend\src\App.tsx ===
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import Login from './Login';
+import PatientDashboard from './PatientDashboard';
+import DoctorDashboard from './DoctorDashboard';
+import AdminDashboard from './AdminDashboard';
+import StaffDashboard from './StaffDashboard'; // Nhá»› táº¡o file nÃ y náº¿u chÆ°a cÃ³
+
+function App() {
+  // Khai bÃ¡o biáº¿n token vÃ  role tá»« localStorage
+  const token = localStorage.getItem('token');
+  const role = localStorage.getItem('role');
+
+  // Component Trang chá»§ chá»n cá»•ng Ä‘Äƒng nháº­p
+  const Home = () => (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100 space-y-4">
+      <h1 className="text-3xl font-bold text-blue-700 mb-8">PhÃ²ng KhÃ¡m Äa Khoa</h1>
+      <Link to="/login-patient" className="w-64 text-center bg-green-500 text-white p-3 rounded text-lg hover:bg-green-600">
+        DÃ nh cho Bá»‡nh nhÃ¢n
+      </Link>
+      <Link to="/login-staff" className="w-64 text-center bg-blue-500 text-white p-3 rounded text-lg hover:bg-blue-600">
+        DÃ nh cho NhÃ¢n viÃªn / BÃ¡c sÄ©
+      </Link>
+    </div>
+  );
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Trang chá»§ */}
+        <Route path="/" element={<Home />} />
+        
+        {/* Cá»•ng Ä‘Äƒng nháº­p */}
+        <Route path="/login-patient" element={token && role === 'PATIENT' ? <Navigate to="/patient" /> : <Login title="ÄÄƒng nháº­p Bá»‡nh nhÃ¢n" expectedRole="PATIENT" />} />
+        <Route path="/login-staff" element={
+  token && (role === 'ADMIN' || role === 'DOCTOR' || role === 'RECEPTIONIST')
+    ? <Navigate to={role === 'ADMIN' ? '/admin' : role === 'DOCTOR' ? '/doctor' : '/staff'} /> 
+    : <Login title="ÄÄƒng nháº­p NhÃ¢n viÃªn" expectedRole="STAFF" />
+} />
+        {/* CÃ¡c trang Dashboard sau khi Ä‘Äƒng nháº­p thÃ nh cÃ´ng */}
+        <Route path="/patient" element={token && role === 'PATIENT' ? <PatientDashboard /> : <Navigate to="/login-patient" />} />
+        <Route path="/doctor" element={token && role === 'DOCTOR' ? <DoctorDashboard /> : <Navigate to="/login-staff" />} />
+        <Route path="/admin" element={token && role === 'ADMIN' ? <AdminDashboard /> : <Navigate to="/login-staff" />} />
+        <Route path="/staff" element={token && (role === 'RECEPTIONIST' || role === 'ADMIN') ? <StaffDashboard /> : <Navigate to="/login-staff" />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+=== FILE: frontend\src\DoctorDashboard.tsx ===
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from './api';
+
+export default function DoctorDashboard() {
+  const navigate = useNavigate();
+  const [queue, setQueue] = useState([]);
+  const [drugs, setDrugs] = useState([]);
+  const [selectedDrugId, setSelectedDrugId] = useState('');
+  const [date, setDate] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const [msg, setMsg] = useState('');
+  const [warnings, setWarnings] = useState<any[]>([]);
+
+  const displayName = localStorage.getItem('displayName') || 'BÃ¡c sÄ©';
+
+  const fetchQueue = async () => {
+    try {
+      const res = await api.get('/doctor/queue');
+      setQueue(res.data);
+    } catch {}
+  };
+
+  useEffect(() => {
+    fetchQueue();
+    api.get('/doctor/drugs').then(res => setDrugs(res.data)).catch(() => {});
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/';
+  };
+
+  const handleCreateSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/doctor/schedules', { date, startTime, endTime });
+      setMsg('âœ… ÄÃ£ táº¡o lá»‹ch lÃ m viá»‡c thÃ nh cÃ´ng!');
+      setDate(''); setStartTime(''); setEndTime('');
+    } catch (error: any) {
+      setMsg('âŒ Lá»—i: ' + (error.response?.data?.message || 'KhÃ´ng thá»ƒ táº¡o lá»‹ch'));
+    }
+  };
+
+  const handleCall = async (ticketId: string) => {
+    try {
+      await api.post(`/doctor/queue/${ticketId}/call`);
+      setMsg('âœ… ÄÃ£ gá»i bá»‡nh nhÃ¢n');
+      fetchQueue();
+    } catch (error: any) {
+      setMsg('âŒ Lá»—i: ' + (error.response?.data?.message || 'KhÃ´ng thá»ƒ gá»i'));
+    }
+  };
+
+  const handlePrescribe = async (visitId: string) => {
+    if (!selectedDrugId) {
+      setMsg('âŒ Vui lÃ²ng chá»n thuá»‘c trÆ°á»›c khi kÃª Ä‘Æ¡n');
+      return;
+    }
+    try {
+      const res = await api.post(`/doctor/visits/${visitId}/prescription`, {
+        items: [{ drugId: selectedDrugId, dosage: '500mg x 2', qty: 10, days: 5 }],
+        diagnosisIcd10: 'R51',
+        advice: 'Uá»‘ng nhiá»u nÆ°á»›c',
+      });
+      setMsg('âœ… KÃª Ä‘Æ¡n thÃ nh cÃ´ng');
+      setWarnings(res.data.warnings || []);
+    } catch (error: any) {
+      setMsg('âŒ Lá»—i: ' + (error.response?.data?.message || 'KhÃ´ng thá»ƒ kÃª Ä‘Æ¡n'));
+    }
+  };
+
+  const handleComplete = async (visitId: string) => {
+    try {
+      await api.post(`/doctor/visits/${visitId}/complete`);
+      setMsg('âœ… ÄÃ£ hoÃ n thÃ nh ca khÃ¡m');
+      fetchQueue();
+    } catch (error: any) {
+      setMsg('âŒ Lá»—i: ' + (error.response?.data?.message || 'KhÃ´ng thá»ƒ hoÃ n thÃ nh'));
+    }
+  };
+
+  const waitingList = queue.filter((t: any) => t.status === 'WAITING');
+  const calledList = queue.filter((t: any) => t.status === 'CALLED');
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <div className="flex justify-between items-center bg-gradient-to-r from-teal-600 to-cyan-600 text-white p-4 shadow-lg">
+        <h1 className="text-2xl font-bold tracking-wide">ðŸ©º Cá»•ng BÃ¡c SÄ© - BS. {displayName}</h1>
+        <button onClick={handleLogout} className="bg-white/20 hover:bg-white/30 px-5 py-2 rounded-lg font-semibold transition-all">ÄÄƒng xuáº¥t</button>
+      </div>
+
+      <div className="p-8 max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        {/* Cá»™t trÃ¡i: Táº¡o lá»‹ch */}
+        <div className="bg-white p-8 rounded-2xl shadow-xl border border-gray-100 h-fit">
+          <div className="flex items-center mb-6 border-b pb-4">
+            <span className="text-2xl mr-3">ðŸ“…</span>
+            <h2 className="text-xl font-extrabold text-gray-800">Táº¡o Ca LÃ m Viá»‡c</h2>
+          </div>
+          <form onSubmit={handleCreateSchedule} className="space-y-4">
+            <div>
+              <label className="block mb-2 font-bold text-gray-700 text-sm">Chá»n NgÃ y</label>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-teal-500 bg-gray-50" required />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block mb-2 font-bold text-gray-700 text-sm">Giá» Báº¯t Äáº§u</label>
+                <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-teal-500 bg-gray-50" required />
+              </div>
+              <div>
+                <label className="block mb-2 font-bold text-gray-700 text-sm">Giá» Káº¿t ThÃºc</label>
+                <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-teal-500 bg-gray-50" required />
+              </div>
+            </div>
+            <button type="submit" className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 text-white p-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all mt-2">
+              Táº¡o Lá»‹ch Trá»±c
+            </button>
+          </form>
+          {msg && <div className="mt-4 p-3 bg-teal-50 text-teal-700 rounded-lg font-semibold text-sm">{msg}</div>}
+          {warnings.length > 0 && (
+            <div className="mt-4 bg-red-100 border-l-4 border-red-500 p-4">
+              <p className="font-bold text-red-700">âš ï¸ Cáº£nh bÃ¡o dá»‹ á»©ng:</p>
+              {warnings.map((w, i) => (
+                <p key={i} className="text-red-600 text-sm">{w.message}</p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Cá»™t pháº£i: HÃ ng Ä‘á»£i + Äang khÃ¡m */}
+        <div className="space-y-6">
+          {/* HÃ ng Ä‘á»£i chá» */}
+          <div className="bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
+            <div className="flex items-center mb-6 border-b pb-4">
+              <span className="text-2xl mr-3">ðŸ§‘â€ðŸ¤â€ðŸ§‘</span>
+              <h2 className="text-xl font-extrabold text-gray-800">HÃ ng Äá»£i Chá»</h2>
+            </div>
+            {waitingList.length === 0 ? (
+              <p className="text-gray-400 italic text-center py-6">KhÃ´ng cÃ³ bá»‡nh nhÃ¢n chá».</p>
+            ) : (
+              <ul className="space-y-3">
+                {waitingList.map((ticket: any) => (
+                  <li key={ticket.id} className="border border-gray-200 p-4 rounded-xl flex justify-between items-center bg-gray-50 hover:bg-white hover:shadow-md transition-all">
+                    <div className="flex items-center">
+                      <span className="bg-teal-100 text-teal-800 font-bold text-xl px-3 py-1 rounded-lg mr-4">
+                        {ticket.number}
+                      </span>
+                      <span className="font-semibold text-gray-700">{ticket.visit?.patient?.fullName}</span>
+                    </div>
+                    <button onClick={() => handleCall(ticket.id)} className="bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-600 transition-all">
+                      Gá»i vÃ o
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Äang khÃ¡m */}
+          <div className="bg-white p-8 rounded-2xl shadow-xl border border-teal-200">
+            <div className="flex items-center mb-6 border-b pb-4">
+              <span className="text-2xl mr-3">ðŸ©º</span>
+              <h2 className="text-xl font-extrabold text-teal-800">Äang KhÃ¡m</h2>
+            </div>
+            {calledList.length === 0 ? (
+              <p className="text-gray-400 italic text-center py-6">ChÆ°a gá»i bá»‡nh nhÃ¢n nÃ o.</p>
+            ) : (
+              <ul className="space-y-3">
+                {calledList.map((ticket: any) => (
+                  <li key={ticket.id} className="border border-teal-200 p-4 rounded-xl bg-teal-50">
+                    <div className="flex justify-between items-center mb-3">
+                      <div className="flex items-center">
+                        <span className="bg-teal-600 text-white font-bold text-xl px-3 py-1 rounded-lg mr-4">
+                          {ticket.number}
+                        </span>
+                        <span className="font-semibold text-gray-700">{ticket.visit?.patient?.fullName}</span>
+                      </div>
+                    </div>
+                    <div className="mb-3">
+                      <label className="block mb-1 text-sm font-bold text-gray-700">Chá»n thuá»‘c</label>
+                      <select
+                        value={selectedDrugId}
+                        onChange={e => setSelectedDrugId(e.target.value)}
+                        className="w-full border border-gray-300 p-2 rounded-lg bg-white"
+                      >
+                        <option value="">-- Chá»n thuá»‘c --</option>
+                        {drugs.map((d: any) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name} ({d.unit}) â€” {d.price}Ä‘
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => handlePrescribe(ticket.visit?.id || ticket.visitId)} className="flex-1 bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-600 transition-all">
+                        KÃª Ä‘Æ¡n
+                      </button>
+                      <button onClick={() => handleComplete(ticket.visit?.id || ticket.visitId)} className="flex-1 bg-purple-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-600 transition-all">
+                        HoÃ n thÃ nh
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+=== FILE: frontend\src\Login.tsx ===
+import { useState } from 'react';
+import { api } from './api';
+
+export default function Login({ title, expectedRole }: { title: string, expectedRole: string }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/auth/login', { username, password });
+      console.log("Dá»¯ liá»‡u API tráº£ vá»:", res.data); // <-- Xem nÃ³ in ra gÃ¬
+      const userRole = res.data.user.role;
+
+      if (expectedRole === 'STAFF' && userRole === 'PATIENT') {
+        alert('TÃ i khoáº£n bá»‡nh nhÃ¢n khÃ´ng thá»ƒ Ä‘Äƒng nháº­p vÃ o cá»•ng nhÃ¢n viÃªn!');
+        return;
+      }
+      if (expectedRole === 'PATIENT' && userRole !== 'PATIENT') {
+        alert('Vui lÃ²ng Ä‘Äƒng nháº­p báº±ng tÃ i khoáº£n bá»‡nh nhÃ¢n!');
+        return;
+      }
+
+      // LÆ°u token
+      localStorage.setItem('token', res.data.access_token);
+      localStorage.setItem('role', userRole);
+      localStorage.setItem('displayName', res.data.user.displayName || res.data.user.username);
+
+
+      // DÃ¹ng window.location.href Ä‘á»ƒ Ã©p táº£i láº¡i trang
+      if (userRole === 'PATIENT') window.location.href = '/patient';
+      else if (userRole === 'DOCTOR') window.location.href = '/doctor';
+      else if (userRole === 'ADMIN') window.location.href = '/admin';
+      else window.location.href = '/staff';
+      
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Sai tÃ i khoáº£n hoáº·c máº­t kháº©u!');
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=2053&auto=format&fit=crop')] bg-cover bg-center">
+      {/* Lá»›p phá»§ má» */}
+      <div className="absolute inset-0 bg-blue-900/40 backdrop-blur-sm"></div>
+      
+      <form onSubmit={handleLogin} className="relative z-10 bg-white/90 backdrop-blur-md p-10 rounded-3xl shadow-2xl w-[400px] border border-white/50">
+        <div className="text-center mb-8">
+          <div className="text-4xl mb-2">ðŸ¥</div>
+          <h2 className="text-2xl font-extrabold text-gray-800">{title}</h2>
+        </div>
+
+        <div className="mb-5">
+          <label className="block text-gray-700 font-semibold mb-2 text-sm">TÃªn Ä‘Äƒng nháº­p</label>
+          <input 
+            type="text" 
+            className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all bg-white" 
+            placeholder="Nháº­p tÃ i khoáº£n..."
+            onChange={(e) => setUsername(e.target.value)} 
+          />
+        </div>
+        
+        <div className="mb-8">
+          <label className="block text-gray-700 font-semibold mb-2 text-sm">Máº­t kháº©u</label>
+          <input 
+            type="password" 
+            className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all bg-white" 
+            placeholder="Nháº­p máº­t kháº©u..."
+            onChange={(e) => setPassword(e.target.value)} 
+          />
+        </div>
+
+        <button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-teal-500 text-white font-bold p-3 rounded-lg shadow-lg hover:shadow-xl hover:opacity-90 transition-all">
+          ÄÄƒng nháº­p
+        </button>
+      </form>
+    </div>
+  );
+}
+=== FILE: frontend\src\main.tsx ===
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+=== FILE: frontend\src\PatientDashboard.tsx ===
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from './api';
+
+export default function PatientDashboard() {
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const navigate = useNavigate();
+  const [specialties, setSpecialties] = useState([]);
+  const [selectedSpec, setSelectedSpec] = useState('');
+  const [doctors, setDoctors] = useState([]);
+  const [selectedDoctor, setSelectedDoctor] = useState('');
+  const [slots, setSlots] = useState([]);
+  const [selectedSlot, setSelectedSlot] = useState('');
+  const [message, setMessage] = useState('');
+  const [visits, setVisits] = useState([]);
+
+  useEffect(() => {
+    api.get('/patient/specialties').then(res => setSpecialties(res.data));
+    api.get('/patient/me/visits').then(res => setVisits(res.data)).catch(() => {});
+  }, []);
+
+  const handleSpecChange = (e: any) => {
+    const specId = e.target.value;
+    setSelectedSpec(specId);
+    api.get(`/patient/specialties/${specId}/doctors`).then(res => setDoctors(res.data));
+  };
+
+  const handleDoctorChange = (e: any) => {
+    const docId = e.target.value;
+    setSelectedDoctor(docId);
+    api.get(`/patient/doctors/${docId}/slots?date=${selectedDate}`).then(res => setSlots(res.data));
+  };
+
+  const handleBook = async () => {
+    try {
+      const res = await api.post('/patient/appointments', {
+        doctorId: selectedDoctor,
+        slotId: selectedSlot,
+        date: selectedDate,
+        reason: 'KhÃ¡m bá»‡nh',
+      });
+      setMessage(`Äáº·t lá»‹ch thÃ nh cÃ´ng! MÃ£ QR cá»§a báº¡n lÃ : ${res.data.qrCode}`);
+    } catch (error: any) {
+      setMessage('Lá»—i: ' + (error.response?.data?.message || 'KhÃ´ng thá»ƒ Ä‘áº·t lá»‹ch'));
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/';
+  };
+  const displayName = localStorage.getItem('displayName') || 'Bá»‡nh nhÃ¢n';
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <div className="flex justify-between items-center bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-4 shadow-lg">
+        <h1 className="text-2xl font-bold tracking-wide">Cá»•ng Bá»‡nh NhÃ¢n - ChÃ o {displayName}</h1>
+        <button onClick={handleLogout} className="bg-white/20 hover:bg-white/30 px-5 py-2 rounded-lg font-semibold transition-all">ÄÄƒng xuáº¥t</button>
+      </div>
+
+      <div className="p-8 max-w-2xl mx-auto mt-8 bg-white shadow-xl rounded-2xl border border-gray-100">
+        <div className="flex items-center mb-8 border-b pb-4">
+          <span className="text-3xl mr-3">ðŸ“…</span>
+          <h2 className="text-2xl font-extrabold text-gray-800">Äáº·t Lá»‹ch KhÃ¡m Bá»‡nh</h2>
+        </div>
+
+        <div className="space-y-5">
+          <div>
+            <label className="block mb-2 font-bold text-gray-700 text-sm">1. Chá»n ChuyÃªn Khoa</label>
+            <select onChange={handleSpecChange} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-gray-50">
+              <option value="">-- Chá»n chuyÃªn khoa --</option>
+              {specialties.map((s: any) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {doctors.length > 0 && (
+            <div>
+              <label className="block mb-2 font-bold text-gray-700 text-sm">2. Chá»n BÃ¡c SÄ©</label>
+              <select onChange={handleDoctorChange} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 bg-gray-50">
+                <option value="">-- Chá»n bÃ¡c sÄ© --</option>
+                {doctors.map((d: any) => (
+                  <option key={d.id} value={d.id}>{d.fullName}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {selectedDoctor && (
+            <div>
+              <label className="block mb-2 font-bold text-gray-700 text-sm">3. Chá»n NgÃ y KhÃ¡m</label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  setSelectedDate(e.target.value);
+                  if (selectedDoctor) {
+                    api.get(`/patient/doctors/${selectedDoctor}/slots?date=${e.target.value}`).then(res => setSlots(res.data));
+                  }
+                }}
+                className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 bg-gray-50"
+              />
+            </div>
+          )}
+
+          {slots.length > 0 && (
+            <div>
+              <label className="block mb-2 font-bold text-gray-700 text-sm">4. Chá»n Khung Giá»</label>
+              <select value={selectedSlot} onChange={(e) => setSelectedSlot(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 bg-gray-50">
+                <option value="">-- Chá»n giá» --</option>
+                {slots.map((slot: any) => (
+                  <option key={slot.id} value={slot.id}>{slot.startTime} - {slot.endTime}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <button
+            onClick={handleBook}
+            disabled={!selectedSlot}
+            className={`w-full p-4 rounded-xl mt-6 text-white font-bold text-lg shadow-lg transition-all ${
+              selectedSlot ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:shadow-xl hover:-translate-y-1' : 'bg-gray-300 cursor-not-allowed'
+            }`}
+          >
+            {selectedSlot ? 'XÃ¡c nháº­n Äáº·t lá»‹ch' : 'Vui lÃ²ng chá»n Ä‘á»§ thÃ´ng tin'}
+          </button>
+
+          {message && (
+            <div className="mt-6 p-5 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 rounded-r-lg shadow-sm">
+              <p className="font-bold">{message}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="p-8 max-w-2xl mx-auto mt-4 bg-white shadow-xl rounded-2xl border border-gray-100">
+        <h2 className="text-xl font-bold mb-4">Lá»‹ch sá»­ khÃ¡m</h2>
+        {visits.length === 0 ? (
+          <p className="text-gray-400">ChÆ°a cÃ³ lá»‹ch sá»­ khÃ¡m</p>
+        ) : (
+          <ul className="space-y-3">
+            {visits.map((v: any) => (
+              <li key={v.id} className="border p-3 rounded-lg">
+                <p className="font-semibold">{v.doctor?.fullName || 'BÃ¡c sÄ©'}</p>
+                <p className="text-sm text-gray-600">Tráº¡ng thÃ¡i: {v.status}</p>
+                <p className="text-sm text-gray-500">
+                  {new Date(v.createdAt).toLocaleDateString('vi-VN')}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+=== FILE: frontend\src\StaffDashboard.tsx ===
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from './api';
+
+export default function StaffDashboard() {
+  const navigate = useNavigate();
+  const [qrCode, setQrCode] = useState('');
+  const [message, setMessage] = useState('');
+  const [queue, setQueue] = useState([]);
+  
+  const displayName = localStorage.getItem('displayName') || 'Lá»… tÃ¢n';
+
+  const fetchQueue = async () => {
+    try {
+      const res = await api.get('/reception/queues');
+      setQueue(res.data);
+    } catch (error) {
+      console.log('Lá»—i láº¥y hÃ ng Ä‘á»£i', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchQueue();
+  }, []);
+
+  const handleCheckin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/reception/checkin/scan', { qrCode });
+      setMessage(`âœ… Check-in thÃ nh cÃ´ng!`);
+      setQrCode('');
+      fetchQueue();
+    } catch (error: any) {
+      setMessage(`âŒ Lá»—i: ${error.response?.data?.message || 'MÃ£ QR khÃ´ng há»£p lá»‡'}`);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/'; // Ã‰p táº£i láº¡i trang chá»§
+  };
+
+  return (
+    <div className="min-h-screen bg-orange-50/50">
+      {/* Header Cam */}
+      <div className="flex justify-between items-center bg-gradient-to-r from-orange-500 to-amber-500 text-white p-4 shadow-lg">
+        <h1 className="text-2xl font-bold tracking-wide">ðŸ›Žï¸ Cá»•ng Lá»… TÃ¢n - {displayName}</h1>
+        <button onClick={handleLogout} className="bg-white/20 hover:bg-white/30 px-5 py-2 rounded-lg font-semibold transition-all">ÄÄƒng xuáº¥t</button>
+      </div>
+      
+      <div className="p-8 max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        
+        {/* Cá»™t trÃ¡i: Form Check-in */}
+        <div className="bg-white p-8 rounded-2xl shadow-xl border border-orange-100 h-fit">
+          <div className="flex items-center mb-6 border-b pb-4">
+            <span className="text-2xl mr-3">ðŸ“·</span>
+            <h2 className="text-xl font-extrabold text-gray-800">QuÃ©t mÃ£ QR Check-in</h2>
+          </div>
+          
+          <form onSubmit={handleCheckin} className="space-y-4">
+            <div>
+              <label className="block mb-2 font-bold text-gray-700 text-sm">Nháº­p mÃ£ QR (VD: APT-153BA2ED)</label>
+              <input 
+                type="text" 
+                value={qrCode}
+                onChange={(e) => setQrCode(e.target.value)}
+                className="w-full border-2 border-orange-200 p-4 rounded-xl uppercase text-lg font-mono focus:outline-none focus:border-orange-500 bg-orange-50/30 text-center tracking-widest" 
+                placeholder="APT-XXXXXX"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white p-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
+              XÃ¡c nháº­n Check-in
+            </button>
+          </form>
+          {message && <div className={`mt-4 p-4 rounded-lg font-bold text-center ${message.includes('âœ…') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{message}</div>}
+        </div>
+
+        {/* Cá»™t pháº£i: Danh sÃ¡ch hÃ ng Ä‘á»£i */}
+        <div className="bg-white p-8 rounded-2xl shadow-xl border border-orange-100">
+          <div className="flex items-center mb-6 border-b pb-4">
+            <span className="text-2xl mr-3">ðŸ“‹</span>
+            <h2 className="text-xl font-extrabold text-gray-800">HÃ ng Äá»£i PhÃ²ng KhÃ¡m</h2>
+          </div>
+          
+          {queue.length === 0 ? (
+            <p className="text-gray-400 italic text-center py-10">ChÆ°a cÃ³ bá»‡nh nhÃ¢n trong hÃ ng Ä‘á»£i.</p>
+          ) : (
+            <ul className="space-y-3">
+              {queue.map((ticket: any) => (
+                <li key={ticket.id} className="border border-gray-100 p-4 rounded-xl flex justify-between items-center bg-white shadow-sm hover:shadow-md transition-all">
+                  <div className="flex items-center">
+                    <span className="bg-orange-100 text-orange-700 font-extrabold text-lg w-10 h-10 flex items-center justify-center rounded-full mr-4">
+                      {ticket.number}
+                    </span>
+                    <span className="font-semibold text-gray-700">{ticket.visit?.patient?.fullName}</span>
+                  </div>
+                  <span className="text-xs font-bold bg-blue-100 text-blue-700 px-3 py-1 rounded-full">{ticket.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
+}

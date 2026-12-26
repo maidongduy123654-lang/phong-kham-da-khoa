@@ -1,9 +1,9 @@
 import { Injectable, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, MoreThanOrEqual } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { User, Doctor, Specialty, Schedule } from '../entities'; // Thêm Schedule
+import { User, Doctor, Specialty, Schedule } from '../entities';
 import { Role } from '../common/enums/role.enum';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class AdminService {
   constructor(
     @InjectRepository(User) private userRepo: Repository<User>,
     @InjectRepository(Specialty) private specialtyRepo: Repository<Specialty>,
-    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>, // Inject Schedule
+    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>,
     private dataSource: DataSource,
   ) {}
 
@@ -32,15 +32,17 @@ export class AdminService {
       } as any);
       await manager.save(user);
 
-      // Nếu tạo Bác sĩ thì tạo thêm record trong bảng doctors
       if (dto.role === Role.DOCTOR) {
-        // Lấy đại 1 chuyên khoa đầu tiên để test
-        const spec = await this.specialtyRepo.findOne({ where: {} });
+        let specialtyId = dto.specialtyId;
+        if (!specialtyId) {
+          const spec = await this.specialtyRepo.findOne({ where: {} });
+          specialtyId = spec?.id;
+        }
         const doctor = manager.create(Doctor, {
           id: randomUUID().replace(/-/g, '').slice(0, 26),
-          userId: userId,
+          userId,
           fullName: dto.fullName,
-          specialtyId: spec ? spec.id : null, 
+          specialtyId,
         } as any);
         await manager.save(doctor);
       }
@@ -53,11 +55,61 @@ export class AdminService {
     return this.specialtyRepo.find();
   }
 
-  // Hàm lấy tất cả lịch khám (Đã sửa lại)
   async getAllSchedules() {
     return this.scheduleRepo.find({
-      relations: { doctor: true }, 
+      relations: { doctor: true } as any,
       order: { date: 'DESC', startTime: 'ASC' },
     });
+  }
+
+  async getDashboardMetrics() {
+    const visitRepo = this.dataSource.getRepository('Visit');
+    const queueRepo = this.dataSource.getRepository('QueueTicket');
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const totalVisits = await visitRepo.count({
+      where: { createdAt: MoreThanOrEqual(today) } as any,
+    });
+    const waiting = await queueRepo.count({ where: { status: 'WAITING' } as any });
+    const completed = await visitRepo.count({ where: { status: 'COMPLETED' } as any });
+
+    return {
+      date: today.toISOString().split('T')[0],
+      totalVisits,
+      waiting,
+      completed,
+    };
+  }
+
+  async getDrugs() {
+    return this.dataSource.getRepository('Drug').find({ order: { name: 'ASC' } });
+  }
+
+  async createDrug(dto: any) {
+    const repo = this.dataSource.getRepository('Drug');
+    const drug = repo.create({
+      id: randomUUID().replace(/-/g, '').slice(0, 26),
+      name: dto.name,
+      unit: dto.unit,
+      price: dto.price,
+      stock: dto.stock || 0,
+      contraindications: dto.contraindications || [],
+      isActive: true,
+    } as any);
+    return repo.save(drug);
+  }
+
+  async updateDrug(id: string, dto: any) {
+    const repo = this.dataSource.getRepository('Drug');
+    await repo.update(id, dto as any);
+    return repo.findOne({ where: { id } });
+  }
+
+  async deleteDrug(id: string) {
+    const repo = this.dataSource.getRepository('Drug');
+    await repo.update(id, { isActive: false } as any);
+    return { message: 'Đã xóa thuốc' };
   }
 }

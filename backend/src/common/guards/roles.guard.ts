@@ -15,8 +15,10 @@ export class RolesGuard implements CanActivate {
     if (!requiredRoles) return true;
 
     const { user } = context.switchToHttp().getRequest();
+    console.log('ðŸ‘‰ RolesGuard - user:', user);
+console.log('ðŸ‘‰ RolesGuard - requiredRoles:', requiredRoles);
     if (!requiredRoles.includes(user?.role)) {
-      throw new ForbiddenException('B?n không có quy?n truy c?p');
+      throw new ForbiddenException('B?n khï¿½ng cï¿½ quy?n truy c?p');
     }
     return true;
   }

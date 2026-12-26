@@ -29,7 +29,6 @@ export class PatientController {
   @UseGuards(JwtAuthGuard)
   @Post('appointments')
   createAppointment(@CurrentUser() user: any, @Body() dto: CreateAppointmentDto) {
-    // Lấy patientId tự động từ token
     if (!user.patientId) {
       throw new BadRequestException('Chỉ bệnh nhân mới có thể đặt lịch');
     }
@@ -44,7 +43,28 @@ export class PatientController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('me/appointments')
-  getMyAppointments(@CurrentUser('id') patientId: string) {
+  getMyAppointments(@CurrentUser('patientId') patientId: string) {
     return this.patientService.getMyAppointments(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/visits')
+  getMyVisits(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyVisits(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/prescriptions')
+  getMyPrescriptions(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyPrescriptions(patientId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/invoices')
+  getMyInvoices(@CurrentUser('patientId') patientId: string) {
+    return this.patientService.getMyInvoices(patientId);
   }
 }

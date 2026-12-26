@@ -5,23 +5,25 @@ import { api } from './api';
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [schedules, setSchedules] = useState([]);
+  const [metrics, setMetrics] = useState<any>(null);
   const [message, setMessage] = useState('');
 
   const displayName = localStorage.getItem('displayName') || 'Quản trị viên';
 
   useEffect(() => {
-    // Gọi API lấy toàn bộ lịch khám
     api.get('/admin/schedules')
       .then(res => setSchedules(res.data))
       .catch(err => setMessage('Lỗi khi tải lịch: ' + err.message));
+    api.get('/admin/dashboard/metrics')
+      .then(res => setMetrics(res.data))
+      .catch(() => {});
   }, []);
 
   const handleLogout = () => {
     localStorage.clear();
-    window.location.href = '/'; // Ép tải lại trang chủ
+    window.location.href = '/';
   };
 
-  // Hàm format ngày cho đẹp (YYYY-MM-DD -> DD/MM/YYYY)
   const formatDate = (dateString: string) => {
     if (!dateString) return '';
     const date = new Date(dateString);
@@ -30,15 +32,31 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      {/* Header */}
       <div className="flex justify-between items-center bg-purple-600 text-white p-4 shadow-md">
         <h1 className="text-xl font-bold">Cổng Quản Trị Viên - Chào {displayName}</h1>
         <button onClick={handleLogout} className="bg-red-500 px-4 py-2 rounded hover:bg-red-600">Đăng xuất</button>
       </div>
-      
+
       <div className="p-8 max-w-6xl mx-auto">
+        {metrics && (
+          <div className="grid grid-cols-3 gap-4 mb-8">
+            <div className="bg-blue-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Tổng ca hôm nay</p>
+              <p className="text-3xl font-bold text-blue-700">{metrics.totalVisits}</p>
+            </div>
+            <div className="bg-yellow-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Đang chờ</p>
+              <p className="text-3xl font-bold text-yellow-700">{metrics.waiting}</p>
+            </div>
+            <div className="bg-green-100 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Hoàn thành</p>
+              <p className="text-3xl font-bold text-green-700">{metrics.completed}</p>
+            </div>
+          </div>
+        )}
+
         <h2 className="text-2xl font-bold mb-6 text-purple-700">Lịch Trực Của Bác Sĩ</h2>
-        
+
         {message && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{message}</div>}
 
         <div className="bg-white rounded shadow-md overflow-hidden">

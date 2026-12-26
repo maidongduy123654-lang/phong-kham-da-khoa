@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -24,8 +24,34 @@ export class AdminController {
   getSpecialties() {
     return this.adminService.getSpecialties();
   }
+
   @Get('schedules')
   getAllSchedules() {
     return this.adminService.getAllSchedules();
+  }
+
+  @Get('dashboard/metrics')
+  getMetrics() {
+    return this.adminService.getDashboardMetrics();
+  }
+
+  @Get('drugs')
+  getDrugs() {
+    return this.adminService.getDrugs();
+  }
+
+  @Post('drugs')
+  createDrug(@Body() dto: any) {
+    return this.adminService.createDrug(dto);
+  }
+
+  @Patch('drugs/:id')
+  updateDrug(@Param('id') id: string, @Body() dto: any) {
+    return this.adminService.updateDrug(id, dto);
+  }
+
+  @Delete('drugs/:id')
+  deleteDrug(@Param('id') id: string) {
+    return this.adminService.deleteDrug(id);
   }
 }

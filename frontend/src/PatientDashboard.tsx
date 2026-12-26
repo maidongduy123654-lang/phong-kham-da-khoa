@@ -12,9 +12,11 @@ export default function PatientDashboard() {
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState('');
   const [message, setMessage] = useState('');
+  const [visits, setVisits] = useState([]);
 
   useEffect(() => {
     api.get('/patient/specialties').then(res => setSpecialties(res.data));
+    api.get('/patient/me/visits').then(res => setVisits(res.data)).catch(() => {});
   }, []);
 
   const handleSpecChange = (e: any) => {
@@ -26,7 +28,6 @@ export default function PatientDashboard() {
   const handleDoctorChange = (e: any) => {
     const docId = e.target.value;
     setSelectedDoctor(docId);
-    // Dùng selectedDate thay vì hardcode ngày mai
     api.get(`/patient/doctors/${docId}/slots?date=${selectedDate}`).then(res => setSlots(res.data));
   };
 
@@ -36,7 +37,7 @@ export default function PatientDashboard() {
         doctorId: selectedDoctor,
         slotId: selectedSlot,
         date: selectedDate,
-        reason: 'Khám bệnh'
+        reason: 'Khám bệnh',
       });
       setMessage(`Đặt lịch thành công! Mã QR của bạn là: ${res.data.qrCode}`);
     } catch (error: any) {
@@ -46,25 +47,23 @@ export default function PatientDashboard() {
 
   const handleLogout = () => {
     localStorage.clear();
-    window.location.href = '/'; // Ép tải lại trang chủ
+    window.location.href = '/';
   };
   const displayName = localStorage.getItem('displayName') || 'Bệnh nhân';
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
       <div className="flex justify-between items-center bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-4 shadow-lg">
-    <h1 className="text-2xl font-bold tracking-wide">Cổng Bệnh Nhân - Chào {displayName}</h1>
-    <button onClick={handleLogout} className="bg-white/20 hover:bg-white/30 px-5 py-2 rounded-lg font-semibold transition-all">Đăng xuất</button>
-  </div>
+        <h1 className="text-2xl font-bold tracking-wide">Cổng Bệnh Nhân - Chào {displayName}</h1>
+        <button onClick={handleLogout} className="bg-white/20 hover:bg-white/30 px-5 py-2 rounded-lg font-semibold transition-all">Đăng xuất</button>
+      </div>
 
-      {/* Nội dung đặt lịch */}
       <div className="p-8 max-w-2xl mx-auto mt-8 bg-white shadow-xl rounded-2xl border border-gray-100">
         <div className="flex items-center mb-8 border-b pb-4">
           <span className="text-3xl mr-3">📅</span>
           <h2 className="text-2xl font-extrabold text-gray-800">Đặt Lịch Khám Bệnh</h2>
         </div>
-        
+
         <div className="space-y-5">
           <div>
             <label className="block mb-2 font-bold text-gray-700 text-sm">1. Chọn Chuyên Khoa</label>
@@ -91,8 +90,8 @@ export default function PatientDashboard() {
           {selectedDoctor && (
             <div>
               <label className="block mb-2 font-bold text-gray-700 text-sm">3. Chọn Ngày Khám</label>
-              <input 
-                type="date" 
+              <input
+                type="date"
                 value={selectedDate}
                 onChange={(e) => {
                   setSelectedDate(e.target.value);
@@ -108,7 +107,7 @@ export default function PatientDashboard() {
           {slots.length > 0 && (
             <div>
               <label className="block mb-2 font-bold text-gray-700 text-sm">4. Chọn Khung Giờ</label>
-              <select onChange={(e) => setSelectedSlot(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 bg-gray-50">
+              <select value={selectedSlot} onChange={(e) => setSelectedSlot(e.target.value)} className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:border-blue-500 bg-gray-50">
                 <option value="">-- Chọn giờ --</option>
                 {slots.map((slot: any) => (
                   <option key={slot.id} value={slot.id}>{slot.startTime} - {slot.endTime}</option>
@@ -117,9 +116,9 @@ export default function PatientDashboard() {
             </div>
           )}
 
-          <button 
-            onClick={handleBook} 
-            disabled={!selectedSlot} 
+          <button
+            onClick={handleBook}
+            disabled={!selectedSlot}
             className={`w-full p-4 rounded-xl mt-6 text-white font-bold text-lg shadow-lg transition-all ${
               selectedSlot ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:shadow-xl hover:-translate-y-1' : 'bg-gray-300 cursor-not-allowed'
             }`}
@@ -133,6 +132,25 @@ export default function PatientDashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="p-8 max-w-2xl mx-auto mt-4 bg-white shadow-xl rounded-2xl border border-gray-100">
+        <h2 className="text-xl font-bold mb-4">Lịch sử khám</h2>
+        {visits.length === 0 ? (
+          <p className="text-gray-400">Chưa có lịch sử khám</p>
+        ) : (
+          <ul className="space-y-3">
+            {visits.map((v: any) => (
+              <li key={v.id} className="border p-3 rounded-lg">
+                <p className="font-semibold">{v.doctor?.fullName || 'Bác sĩ'}</p>
+                <p className="text-sm text-gray-600">Trạng thái: {v.status}</p>
+                <p className="text-sm text-gray-500">
+                  {new Date(v.createdAt).toLocaleDateString('vi-VN')}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

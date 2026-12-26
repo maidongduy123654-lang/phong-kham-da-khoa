@@ -19,13 +19,16 @@ export class DoctorController {
 
   @Get('queue')
   getQueue(@Req() req: any) {
-    // Tạm thời lấy doctorId từ user id (vì DB hiện tại userId = doctorId hoặc bạn cần query bảng doctor)
-    const doctorId = req.user.id; 
-    return this.doctorService.getQueue(doctorId);
+    return this.doctorService.getQueue(req.user.id);
   }
+
+  @Get('drugs')
+  getDrugs() {
+    return this.doctorService.getDrugs();
+  }
+
   @Post('schedules')
   createSchedule(@Body() body: any, @Req() req: any) {
-    // Tạm thời lấy doctorId từ user id (vì bạn đang login bằng doctor1)
     return this.doctorService.createSchedule(req.user.id, body);
   }
 

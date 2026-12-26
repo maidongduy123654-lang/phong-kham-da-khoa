@@ -1,0 +1,12 @@
+$root = "."
+$out  = "project_dump.txt"
+
+$exclude = 'node_modules|\.git|dist|build|\.env'
+$binary  = '\.(png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|zip|exe|dll|pdf|lock|mp4|mp3)$'
+
+Get-ChildItem -Path $root -Recurse -File |
+  Where-Object { $_.FullName -notmatch $exclude -and $_.Name -notmatch $binary } |
+  ForEach-Object {
+    "=== FILE: $($_.FullName) ==="
+    Get-Content $_.FullName -ErrorAction SilentlyContinue
+  } | Out-File $out -Encoding utf8
